@@ -29,6 +29,24 @@ class ClassificationHistoryError(Exception):
     """分类历史存储错误"""
 
 
+class ClassificationHistoryRecoveryError(ClassificationHistoryError):
+    """
+    分类历史恢复失败错误。
+
+    当 SQLite 写入失败后 JSON 回滚也失败时抛出。
+    包含原始 SQLite 错误和 JSON 回滚错误，便于诊断。
+    """
+    def __init__(
+        self,
+        original_error: Exception,
+        recovery_error: Exception,
+        message: str,
+    ):
+        self.original_error = original_error
+        self.recovery_error = recovery_error
+        super().__init__(message)
+
+
 class ClassificationHistoryRepository:
     """
     分类历史存储和检索。
@@ -125,21 +143,33 @@ class ClassificationHistoryRepository:
         # 保存 JSON（权威源）
         self._save_history(candidate.asset_key, history)
 
-        # 同步 SQLite（搜索索引）
+        # 同步 SQLite（搜索索引）— Candidate + Event 在同一事务中
         if self.db_path:
             try:
-                self._upsert_candidate_to_db(candidate)
-                self._upsert_event_to_db(event)
-            except Exception:
+                self._upsert_candidate_and_event_to_db(candidate, event)
+            except Exception as sqlite_err:
                 # SQLite 写入失败：从 JSON 中回滚已添加的记录
-                self._rollback_candidate_from_json(
-                    candidate.asset_key, candidate.candidate_id
-                )
+                try:
+                    self._rollback_candidate_from_json(
+                        candidate.asset_key, candidate.candidate_id
+                    )
+                except Exception as rollback_err:
+                    raise ClassificationHistoryRecoveryError(
+                        original_error=sqlite_err,
+                        recovery_error=rollback_err,
+                        message=(
+                            f"Failed to sync candidate {candidate.candidate_id} "
+                            f"to SQLite for asset_key={candidate.asset_key}. "
+                            f"JSON rollback also failed. "
+                            f"SQLite error: {sqlite_err}. "
+                            f"Rollback error: {rollback_err}"
+                        ),
+                    ) from rollback_err
                 raise ClassificationHistoryError(
                     f"Failed to sync candidate {candidate.candidate_id} "
                     f"to SQLite for asset_key={candidate.asset_key}. "
                     f"JSON has been rolled back."
-                )
+                ) from sqlite_err
 
         return event
 
@@ -193,21 +223,33 @@ class ClassificationHistoryRepository:
         # 保存 JSON（权威源）
         self._save_history(decision.asset_key, history)
 
-        # 同步 SQLite（搜索索引）
+        # 同步 SQLite（搜索索引）— Decision + Event 在同一事务中
         if self.db_path:
             try:
-                self._upsert_decision_to_db(decision)
-                self._upsert_event_to_db(event)
-            except Exception:
+                self._upsert_decision_and_event_to_db(decision, event)
+            except Exception as sqlite_err:
                 # SQLite 写入失败：从 JSON 中回滚已添加的记录
-                self._rollback_decision_from_json(
-                    decision.asset_key, decision.decision_id
-                )
+                try:
+                    self._rollback_decision_from_json(
+                        decision.asset_key, decision.decision_id
+                    )
+                except Exception as rollback_err:
+                    raise ClassificationHistoryRecoveryError(
+                        original_error=sqlite_err,
+                        recovery_error=rollback_err,
+                        message=(
+                            f"Failed to sync decision {decision.decision_id} "
+                            f"to SQLite for asset_key={decision.asset_key}. "
+                            f"JSON rollback also failed. "
+                            f"SQLite error: {sqlite_err}. "
+                            f"Rollback error: {rollback_err}"
+                        ),
+                    ) from rollback_err
                 raise ClassificationHistoryError(
                     f"Failed to sync decision {decision.decision_id} "
                     f"to SQLite for asset_key={decision.asset_key}. "
                     f"JSON has been rolled back."
-                )
+                ) from sqlite_err
 
         return event
 
@@ -353,6 +395,100 @@ class ClassificationHistoryRepository:
                 event.created_at,
             ))
 
+    def _upsert_candidate_and_event_to_db(
+        self, candidate: ClassificationCandidate, event: ClassificationEvent
+    ) -> None:
+        """
+        在同一个 SQLite 事务中 upsert Candidate 和 Event。
+
+        保证 Candidate + Event 的原子性：要么两者都成功写入，
+        要么两者都不写入（事务回滚）。
+        """
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO classification_candidates
+                    (candidate_id, asset_key, asset_id, source,
+                     category, subcategory, role, confidence,
+                     needs_review, created_at, classifier_name,
+                     classifier_version, taxonomy_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                candidate.candidate_id,
+                candidate.asset_key,
+                candidate.asset_id,
+                candidate.source.value,
+                candidate.category,
+                candidate.subcategory,
+                candidate.role,
+                candidate.confidence,
+                1 if candidate.needs_review else 0,
+                candidate.created_at,
+                candidate.classifier_name,
+                candidate.classifier_version,
+                candidate.taxonomy_version,
+            ))
+            conn.execute("""
+                INSERT OR REPLACE INTO classification_events
+                    (event_id, asset_key, asset_id, event_type,
+                     source, candidate_id, decision_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event.event_id,
+                event.asset_key,
+                event.asset_id,
+                event.event_type.value,
+                event.source.value,
+                event.candidate_id,
+                event.decision_id,
+                event.created_at,
+            ))
+
+    def _upsert_decision_and_event_to_db(
+        self, decision: ClassificationDecision, event: ClassificationEvent
+    ) -> None:
+        """
+        在同一个 SQLite 事务中 upsert Decision 和 Event。
+
+        保证 Decision + Event 的原子性：要么两者都成功写入，
+        要么两者都不写入（事务回滚）。
+        """
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO classification_decisions
+                    (decision_id, asset_key, candidate_id,
+                     decision_type, actor_type, reason, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                decision.decision_id,
+                decision.asset_key,
+                decision.candidate_id,
+                decision.decision_type.value,
+                decision.actor_type,
+                decision.reason,
+                decision.created_at,
+            ))
+            conn.execute("""
+                INSERT OR REPLACE INTO classification_events
+                    (event_id, asset_key, asset_id, event_type,
+                     source, candidate_id, decision_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event.event_id,
+                event.asset_key,
+                event.asset_id,
+                event.event_type.value,
+                event.source.value,
+                event.candidate_id,
+                event.decision_id,
+                event.created_at,
+            ))
+
     def _delete_candidate_from_db(self, candidate_id: str) -> None:
         """从 SQLite 索引中删除指定 Candidate 记录"""
         from database import DatabaseConnection
@@ -396,6 +532,82 @@ class ClassificationHistoryRepository:
                 "DELETE FROM classification_events WHERE decision_id = ?",
                 (decision_id,),
             )
+
+    def _delete_stale_sqlite_records(
+        self,
+        asset_keys: set,
+        json_candidate_ids: set,
+        json_decision_ids: set,
+        json_event_ids: set,
+    ) -> int:
+        """
+        删除 SQLite 中存在于指定 asset_keys 但不存在于对应 JSON 记录中的多余记录。
+
+        只处理有对应 JSON 文件的 asset_key，不影响其他资产的 SQLite 记录。
+        处理 candidates、decisions、events 三张表。
+
+        Returns:
+            删除的记录总数
+        """
+        from database import DatabaseConnection
+
+        if not asset_keys:
+            return 0
+
+        deleted = 0
+        asset_key_list = list(asset_keys)
+        placeholders = ",".join("?" * len(asset_key_list))
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            # 删除多余的 candidate 记录
+            rows = conn.execute(
+                f"SELECT candidate_id FROM classification_candidates "
+                f"WHERE asset_key IN ({placeholders})",
+                asset_key_list,
+            ).fetchall()
+            for row in rows:
+                cid = row["candidate_id"]
+                if cid not in json_candidate_ids:
+                    conn.execute(
+                        "DELETE FROM classification_candidates "
+                        "WHERE candidate_id = ?",
+                        (cid,),
+                    )
+                    deleted += 1
+
+            # 删除多余的 decision 记录
+            rows = conn.execute(
+                f"SELECT decision_id FROM classification_decisions "
+                f"WHERE asset_key IN ({placeholders})",
+                asset_key_list,
+            ).fetchall()
+            for row in rows:
+                did = row["decision_id"]
+                if did not in json_decision_ids:
+                    conn.execute(
+                        "DELETE FROM classification_decisions "
+                        "WHERE decision_id = ?",
+                        (did,),
+                    )
+                    deleted += 1
+
+            # 删除多余的 event 记录
+            rows = conn.execute(
+                f"SELECT event_id FROM classification_events "
+                f"WHERE asset_key IN ({placeholders})",
+                asset_key_list,
+            ).fetchall()
+            for row in rows:
+                eid = row["event_id"]
+                if eid not in json_event_ids:
+                    conn.execute(
+                        "DELETE FROM classification_events WHERE event_id = ?",
+                        (eid,),
+                    )
+                    deleted += 1
+
+        return deleted
 
     def _rollback_candidate_from_json(
         self, asset_key: str, candidate_id: str
@@ -450,17 +662,28 @@ class ClassificationHistoryRepository:
         """
         从分类历史 JSON 文件重建 SQLite 索引。
 
+        1. 对每个 JSON 文件，upsert 所有 candidates/decisions/events 到 SQLite
+        2. 对每个有对应 JSON 文件的 asset_key，删除 SQLite 中该 asset_key 下
+           但 JSON 中不存在的多余记录（candidates、decisions、events 三张表）
+        3. 不删除没有对应 JSON 文件的 asset_key 的 SQLite 记录
+
         Returns:
-            {"synced": N, "failed": N}
+            {"synced": N, "deleted": N, "failed": N}
         """
         if not self.db_path:
-            return {"synced": 0, "failed": 0}
+            return {"synced": 0, "deleted": 0, "failed": 0}
 
         synced = 0
         failed = 0
 
         if not os.path.isdir(self.history_dir):
-            return {"synced": 0, "failed": 0}
+            return {"synced": 0, "deleted": 0, "failed": 0}
+
+        # 收集所有 JSON 文件中的 asset_key 和对应的记录 ID
+        json_asset_keys: set = set()
+        json_candidate_ids: set = set()
+        json_decision_ids: set = set()
+        json_event_ids: set = set()
 
         for filename in os.listdir(self.history_dir):
             if not filename.endswith(".json"):
@@ -473,6 +696,18 @@ class ClassificationHistoryRepository:
                 asset_key = history.get("asset_key", "")
                 if not asset_key:
                     continue
+
+                json_asset_keys.add(asset_key)
+
+                # 收集 JSON 中的所有 ID
+                for cand_dict in history.get("candidates", []):
+                    json_candidate_ids.add(cand_dict.get("candidate_id", ""))
+
+                for dec_dict in history.get("decisions", []):
+                    json_decision_ids.add(dec_dict.get("decision_id", ""))
+
+                for evt_dict in history.get("events", []):
+                    json_event_ids.add(evt_dict.get("event_id", ""))
 
                 # 重建候选索引
                 for cand_dict in history.get("candidates", []):
@@ -493,4 +728,9 @@ class ClassificationHistoryRepository:
             except (json.JSONDecodeError, KeyError, IOError):
                 failed += 1
 
-        return {"synced": synced, "failed": failed}
+        # 删除 SQLite 中存在于 JSON asset_keys 但不存在于 JSON 记录中的多余记录
+        deleted = self._delete_stale_sqlite_records(
+            json_asset_keys, json_candidate_ids, json_decision_ids, json_event_ids
+        )
+
+        return {"synced": synced, "deleted": deleted, "failed": failed}

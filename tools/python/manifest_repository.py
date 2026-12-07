@@ -34,6 +34,29 @@ from manifest_writer import (
 )
 
 
+class ManifestRecoveryError(Exception):
+    """
+    Manifest 恢复失败异常。
+
+    当 SQLite 同步失败后 Manifest JSON 恢复也失败时抛出。
+    包含原始 SQLite 错误和 Manifest 恢复错误，便于诊断。
+    """
+    def __init__(
+        self,
+        original_error: Exception,
+        recovery_error: Exception,
+        asset_id: str,
+    ):
+        self.original_error = original_error
+        self.recovery_error = recovery_error
+        self.asset_id = asset_id
+        super().__init__(
+            f"SQLite sync failed for asset {asset_id} and Manifest recovery "
+            f"also failed. Original error: {original_error}. "
+            f"Recovery error: {recovery_error}"
+        )
+
+
 # ============================================================================
 # Asset Repository — CRUD Operations
 # ============================================================================
@@ -108,15 +131,19 @@ class AssetRepository:
         # 同步 SQLite（搜索索引）
         try:
             self._upsert_db_entry(record, manifest_path)
-        except Exception:
+        except Exception as sqlite_err:
             # SQLite 更新失败：恢复 Manifest JSON 到旧值
             if old_record is not None:
                 try:
                     save_manifest(old_record, manifest_path)
-                except Exception:
-                    # 恢复也失败，这是严重问题
-                    pass
-            raise
+                except Exception as recovery_err:
+                    # 恢复也失败：抛出包含原始错误和恢复错误的专用异常
+                    raise ManifestRecoveryError(
+                        original_error=sqlite_err,
+                        recovery_error=recovery_err,
+                        asset_id=asset_id,
+                    ) from recovery_err
+            raise sqlite_err
 
         return record
 
