@@ -59,6 +59,64 @@
       "created_at": "2026-12-07T06:13:54.204198+00:00",
       "input_fingerprint": "",
       "metadata": {}
+    },
+    {
+      "candidate_id": "cand_ef52ee8a3289539c",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "source": "human",
+      "category": "prop",
+      "subcategory": "furniture",
+      "role": "none",
+      "facade_orientation": "unknown",
+      "confidence": 1.0,
+      "tags": [
+        "test_tag"
+      ],
+      "needs_review": false,
+      "evidence": [
+        "Human override: E2E test override"
+      ],
+      "matched_rules": [],
+      "conflicts": [],
+      "provider_name": "",
+      "model_name": "",
+      "model_version": "",
+      "classifier_name": "human",
+      "classifier_version": "1.0.0",
+      "taxonomy_version": "1.0",
+      "created_at": "2026-12-07T07:25:51.089707+00:00",
+      "input_fingerprint": "",
+      "metadata": {}
+    },
+    {
+      "candidate_id": "cand_d46ef85106cd2d03",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "source": "human",
+      "category": "environment",
+      "subcategory": "landscape",
+      "role": "none",
+      "facade_orientation": "unknown",
+      "confidence": 1.0,
+      "tags": [
+        "e2e_test"
+      ],
+      "needs_review": false,
+      "evidence": [
+        "Human override: E2E CLI test"
+      ],
+      "matched_rules": [],
+      "conflicts": [],
+      "provider_name": "",
+      "model_name": "",
+      "model_version": "",
+      "classifier_name": "human",
+      "classifier_version": "1.0.0",
+      "taxonomy_version": "1.0",
+      "created_at": "2026-12-07T08:05:02.483380+00:00",
+      "input_fingerprint": "",
+      "metadata": {}
     }
   ],
   "decisions": [
@@ -157,6 +215,113 @@
       },
       "reason": "Test override",
       "created_at": "2026-12-07T06:13:54.204198+00:00",
+      "actor_type": "human",
+      "metadata": {}
+    },
+    {
+      "decision_id": "dec_0dc299c6a7fea3c0",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "candidate_id": "cand_ef52ee8a3289539c",
+      "decision_type": "override",
+      "previous_classification": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "confidence": 1.0,
+        "provenance": "human",
+        "needs_review": false,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [
+          "test_tag"
+        ],
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E test override"
+        ],
+        "conflicts": []
+      },
+      "reason": "E2E test override",
+      "created_at": "2026-12-07T07:25:51.089707+00:00",
+      "actor_type": "human",
+      "metadata": {}
+    },
+    {
+      "decision_id": "dec_daa9f87f936fda69",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "candidate_id": "cand_d46ef85106cd2d03",
+      "decision_type": "override",
+      "previous_classification": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "confidence": 1.0,
+        "provenance": "human",
+        "needs_review": false,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [
+          "test_tag"
+        ],
+        "evidence": [
+          "Human override: E2E test override"
+        ],
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "matched_rules": [],
+        "conflicts": [],
+        "last_override_request_id": "req_test_success_001"
+      },
+      "resulting_classification": {
+        "category": "environment",
+        "subcategory": "landscape",
+        "role": "none",
+        "tags": [
+          "e2e_test"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E CLI test"
+        ],
+        "conflicts": []
+      },
+      "reason": "E2E CLI test",
+      "created_at": "2026-12-07T08:05:02.483380+00:00",
       "actor_type": "human",
       "metadata": {}
     }
@@ -340,6 +505,197 @@
       "created_at": "2026-12-07T06:13:54.248038+00:00",
       "metadata": {
         "reason": "Test override",
+        "actor_type": "human"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_65eef9399e7bc946",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "candidate_created",
+      "source": "human",
+      "candidate_id": "cand_ef52ee8a3289539c",
+      "decision_id": "",
+      "previous_classification": null,
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T07:25:51.091711+00:00",
+      "metadata": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "confidence": 1.0,
+        "taxonomy_version": "1.0"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_a2bc4e666f259e7f",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "decision_overridden",
+      "source": "human",
+      "candidate_id": "cand_ef52ee8a3289539c",
+      "decision_id": "dec_0dc299c6a7fea3c0",
+      "previous_classification": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "confidence": 1.0,
+        "provenance": "human",
+        "needs_review": false,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [
+          "test_tag"
+        ],
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T07:25:51.154372+00:00",
+      "metadata": {
+        "reason": "E2E test override",
+        "actor_type": "human"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_0d0a1cb10216c9d6",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "candidate_created",
+      "source": "human",
+      "candidate_id": "cand_d46ef85106cd2d03",
+      "decision_id": "",
+      "previous_classification": null,
+      "resulting_classification": {
+        "category": "environment",
+        "subcategory": "landscape",
+        "role": "none",
+        "tags": [
+          "e2e_test"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E CLI test"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T08:05:02.484462+00:00",
+      "metadata": {
+        "category": "environment",
+        "subcategory": "landscape",
+        "confidence": 1.0,
+        "taxonomy_version": "1.0"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_eb0008c724ba1c08",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "decision_overridden",
+      "source": "human",
+      "candidate_id": "cand_d46ef85106cd2d03",
+      "decision_id": "dec_daa9f87f936fda69",
+      "previous_classification": {
+        "category": "prop",
+        "subcategory": "furniture",
+        "confidence": 1.0,
+        "provenance": "human",
+        "needs_review": false,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [
+          "test_tag"
+        ],
+        "evidence": [
+          "Human override: E2E test override"
+        ],
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "matched_rules": [],
+        "conflicts": [],
+        "last_override_request_id": "req_test_success_001"
+      },
+      "resulting_classification": {
+        "category": "environment",
+        "subcategory": "landscape",
+        "role": "none",
+        "tags": [
+          "e2e_test"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: E2E CLI test"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T08:05:02.566504+00:00",
+      "metadata": {
+        "reason": "E2E CLI test",
         "actor_type": "human"
       },
       "schema_version": "1.0"

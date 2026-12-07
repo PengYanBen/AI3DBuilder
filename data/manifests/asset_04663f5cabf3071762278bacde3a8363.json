@@ -252,8 +252,8 @@
     }
   },
   "classification": {
-    "category": "prop",
-    "subcategory": "decoration",
+    "category": "environment",
+    "subcategory": "landscape",
     "confidence": 1.0,
     "provenance": "human",
     "needs_review": false,
@@ -265,19 +265,20 @@
     "role": "none",
     "facade_orientation": "unknown",
     "tags": [
-      "test_tag"
+      "e2e_test"
     ],
     "evidence": [
-      "Human override: Test override"
+      "Human override: E2E CLI test"
     ],
     "classifier_name": "human",
     "classifier_version": "1.0.0",
     "matched_rules": [],
-    "conflicts": []
+    "conflicts": [],
+    "last_override_request_id": "req_e2e_override_002"
   },
   "review": {
     "status": "reviewed",
-    "reviewed_at": "2026-12-07T06:13:54.204198+00:00",
+    "reviewed_at": "2026-12-07T08:05:02.483380+00:00",
     "reviewed_by": "human"
   },
   "annotations": {}

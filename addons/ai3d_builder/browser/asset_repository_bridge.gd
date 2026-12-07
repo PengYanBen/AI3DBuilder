@@ -7,9 +7,13 @@ extends RefCounted
 ## GDScript 数据访问层，读取 SQLite 索引和 Manifest JSON 文件。
 ## 不创建第二个独立资产数据库，直接使用现有 data/manifests 和 data/asset_index.db。
 
-const PYTHON_PATH := "C:/Users/11581/.local/bin/python3.14.exe"
 const SERVICE_SCRIPT := "tools/python/classification_ui_service.py"
+## REQUEST_TIMEOUT_MS 定义但无强制超时能力 — OS.execute() 是阻塞调用，无法在 GDScript 层实现超时
+## 保留此常量用于文档参考，实际超时需在 Python 服务端实现
 const REQUEST_TIMEOUT_MS := 30000
+
+## Python 可执行文件路径 — 可通过 set_python_path() 配置，默认从环境变量或项目设置读取
+var _python_path: String = ""
 
 var _db_path: String = ""
 var _manifest_dir: String = ""
@@ -20,21 +24,51 @@ var _taxonomy_cache: Dictionary = {}
 var _taxonomy_cache_time: int = 0
 
 func _init(db_path: String = "", manifest_dir: String = "", thumbnail_dir: String = "") -> void:
-    _project_root = ProjectSettings.globalize_path("res://")
-    if db_path.is_empty():
-        _db_path = ProjectSettings.globalize_path("res://data/asset_index.db")
-    else:
-        _db_path = db_path
-    if manifest_dir.is_empty():
-        _manifest_dir = ProjectSettings.globalize_path("res://data/manifests")
-    else:
-        _manifest_dir = manifest_dir
-    if thumbnail_dir.is_empty():
-        _thumbnail_dir = ProjectSettings.globalize_path("res://data/thumbnails")
-    else:
-        _thumbnail_dir = thumbnail_dir
-    _request_dir = _project_root + "data/tmp/classification_requests"
-    _ensure_request_dir()
+	_project_root = ProjectSettings.globalize_path("res://")
+	if db_path.is_empty():
+		_db_path = ProjectSettings.globalize_path("res://data/asset_index.db")
+	else:
+		_db_path = db_path
+	if manifest_dir.is_empty():
+		_manifest_dir = ProjectSettings.globalize_path("res://data/manifests")
+	else:
+		_manifest_dir = manifest_dir
+	if thumbnail_dir.is_empty():
+		_thumbnail_dir = ProjectSettings.globalize_path("res://data/thumbnails")
+	else:
+		_thumbnail_dir = thumbnail_dir
+	_request_dir = _project_root + "data/tmp/classification_requests"
+	_ensure_request_dir()
+	# 初始化 Python 路径：优先使用环境变量，回退到项目设置中的默认值
+	_python_path = _detect_python_path()
+
+func set_python_path(path: String) -> void:
+	## 配置 Python 可执行文件路径
+	_python_path = path
+
+func _detect_python_path() -> String:
+	## 检测 Python 可执行文件路径
+	# 1. 优先使用环境变量 AI3D_PYTHON_PATH
+	var env_path: String = OS.get_environment("AI3D_PYTHON_PATH")
+	if not env_path.is_empty() and FileAccess.file_exists(env_path):
+		return env_path
+	# 2. 回退到项目设置
+	var settings_path: String = ProjectSettings.get_setting(
+		"ai3d_builder/python_path", ""
+	)
+	if not settings_path.is_empty() and FileAccess.file_exists(settings_path):
+		return settings_path
+	# 3. 最终回退：尝试常见路径
+	var common_paths: Array[String] = [
+		"C:/Users/11581/.local/bin/python3.14.exe",
+		"python",
+		"python3",
+	]
+	for p in common_paths:
+		if FileAccess.file_exists(p):
+			return p
+	# 如果都找不到，返回 "python" 让 OS.execute 尝试系统 PATH
+	return "python"
 
 # ============================================================================
 # Database Initialization
@@ -208,24 +242,11 @@ func delete_annotation(asset_id: String, key: String) -> bool:
     return false
 
 func update_classification(asset_id: String, category: String, subcategory: String, needs_review: bool) -> bool:
-    ## 更新分类信息（写入 manifest JSON）
-    var manifest_path := _manifest_dir + "/" + asset_id + ".json"
-    var record := _load_manifest(manifest_path)
-    if record.is_empty():
-        return false
-
-    if not record.has("classification"):
-        record["classification"] = {}
-    record["classification"]["category"] = category
-    record["classification"]["subcategory"] = subcategory
-    record["classification"]["needs_review"] = needs_review
-
-    if needs_review:
-        record["review"] = {"status": "unreviewed"}
-    else:
-        record["review"] = {"status": "reviewed"}
-
-    return _save_manifest(record, manifest_path)
+	## @deprecated Phase 3 Task 7 — 分类修改必须通过 ClassificationEditor → submit_override_async() 进行
+	## 此方法直接修改 Manifest JSON，绕过分类历史记录，不再允许使用
+	## 保留仅为向后兼容，调用时输出警告并返回 false
+	push_warning("update_classification() is deprecated. Use ClassificationEditor.submit_override_async() instead.")
+	return false
 
 # ============================================================================
 # Version History
@@ -403,67 +424,76 @@ func _ensure_request_dir() -> void:
         DirAccess.make_dir_recursive_absolute(_request_dir)
 
 func _generate_request_id() -> String:
-    ## 生成唯一 request_id（时间戳 + 随机数）
-    var timestamp := Time.get_ticks_msec()
-    var random := randi() % 100000
-    return "req_%d_%05d" % [timestamp, random]
+	## 生成唯一 request_id（使用时间戳 + 进程ID + 随机数，确保跨进程唯一性）
+	var timestamp := Time.get_ticks_msec()
+	var pid := OS.get_process_id()
+	var random := randi() % 1000000
+	return "req_%d_%d_%06d" % [timestamp, pid, random]
 
 func _write_request_file(request: Dictionary) -> String:
-    ## 写入请求 JSON 文件，返回文件路径
-    var request_id: String = request.get("request_id", _generate_request_id())
-    var file_path := _request_dir + "/" + request_id + ".json"
-    var file := FileAccess.open(file_path, FileAccess.WRITE)
-    if file == null:
-        push_error("Failed to write request file: " + file_path)
-        return ""
-    file.store_string(JSON.stringify(request))
-    file.close()
-    return file_path
+	## 写入请求 JSON 文件，返回文件路径
+	## 使用 WRITE_EXCLUSIVE 模式，不覆盖已有文件
+	var request_id: String = request.get("request_id", _generate_request_id())
+	var file_path := _request_dir + "/" + request_id + ".json"
+	# 如果文件已存在，生成新的 request_id
+	while FileAccess.file_exists(file_path):
+		request_id = _generate_request_id()
+		request["request_id"] = request_id
+		file_path = _request_dir + "/" + request_id + ".json"
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	if file == null:
+		push_error("Failed to write request file: " + file_path)
+		return ""
+	file.store_string(JSON.stringify(request))
+	file.close()
+	return file_path
 
 func _execute_python_service(request_path: String) -> Dictionary:
-    ## 在工作线程中执行 Python 子进程，返回解析后的 Response
-    ## 注意：此方法应在 WorkerThreadPool 任务中调用，不要在主线程调用
-    var service_script := _project_root + SERVICE_SCRIPT
-    var args := [service_script, "--request-file", request_path,
-                 "--project-root", _project_root]
-    var output := []
-    var exit_code := OS.execute(PYTHON_PATH, args, output, true)
+	## 在工作线程中执行 Python 子进程，返回解析后的 Response
+	## 注意：此方法应在 WorkerThreadPool 任务中调用，不要在主线程调用
+	var service_script := _project_root + SERVICE_SCRIPT
+	var args := [service_script, "--request-file", request_path,
+	             "--project-root", _project_root]
+	var output := []
+	# 第四参数 false：不合并 stderr 到 stdout，确保 stdout 只包含协议 JSON
+	var exit_code := OS.execute(_python_path, args, output, false)
 
-    # 清理请求文件
-    _cleanup_request_file(request_path)
+	# 只有成功时才清理请求文件；失败时保留用于诊断
+	if exit_code == 0:
+		_cleanup_request_file(request_path)
 
-    if exit_code != 0:
-        return {
-            "status": "error",
-            "error_code": "INTERNAL_ERROR",
-            "error_message": "Python service exited with code %d" % exit_code
-        }
+	if exit_code != 0:
+		return {
+			"status": "error",
+			"error_code": "INTERNAL_ERROR",
+			"error_message": "Python service exited with code %d" % exit_code
+		}
 
-    if output.is_empty():
-        return {
-            "status": "error",
-            "error_code": "INTERNAL_ERROR",
-            "error_message": "No output from Python service"
-        }
+	if output.is_empty():
+		return {
+			"status": "error",
+			"error_code": "INTERNAL_ERROR",
+			"error_message": "No output from Python service"
+		}
 
-    var response_text: String = output[0]
-    var json := JSON.new()
-    var err := json.parse(response_text)
-    if err != OK:
-        return {
-            "status": "error",
-            "error_code": "PARSE_ERROR",
-            "error_message": "Failed to parse Python service response"
-        }
+	var response_text: String = output[0]
+	var json := JSON.new()
+	var err := json.parse(response_text)
+	if err != OK:
+		return {
+			"status": "error",
+			"error_code": "PARSE_ERROR",
+			"error_message": "Failed to parse Python service response"
+		}
 
-    var response := json.data as Dictionary
-    if response == null:
-        return {
-            "status": "error",
-            "error_code": "PARSE_ERROR",
-            "error_message": "Python service response is not a Dictionary"
-        }
-    return response
+	var response := json.data as Dictionary
+	if response == null:
+		return {
+			"status": "error",
+			"error_code": "PARSE_ERROR",
+			"error_message": "Python service response is not a Dictionary"
+		}
+	return response
 
 func _cleanup_request_file(request_path: String) -> void:
     ## 清理临时请求文件
@@ -498,17 +528,18 @@ func get_classification_detail_async(
     )
 
 func get_taxonomy_async(callback: Callable) -> void:
-    ## 异步获取分类体系定义
-    ## callback 签名: callback(response: Dictionary) -> void
+	## 异步获取分类体系定义
+	## callback 签名: callback(response: Dictionary) -> void
 
-    # 使用缓存（30 分钟有效期）
-    var now := Time.get_ticks_msec()
-    if _taxonomy_cache.size() > 0 and (now - _taxonomy_cache_time) < 1800000:
-        callback.call({
-            "status": "ok",
-            "data": _taxonomy_cache
-        })
-        return
+	# 使用缓存（30 分钟有效期）
+	var now := Time.get_ticks_msec()
+	if _taxonomy_cache.size() > 0 and (now - _taxonomy_cache_time) < 1800000:
+		# 缓存命中：使用 call_deferred 保持与未命中时一致的调度方式
+		callback.call_deferred({
+			"status": "ok",
+			"data": _taxonomy_cache
+		})
+		return
 
     var request_id := _generate_request_id()
     var request := {

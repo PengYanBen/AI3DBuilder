@@ -12,6 +12,7 @@ var _content_container: VBoxContainer
 var _loading_label: Label
 var _error_label: Label
 var _state: String = "idle"  # idle / loading / success / error
+var _request_generation: int = 0  # 请求代次，用于异步竞态保护
 
 # 分类摘要区
 var _category_label: Label
@@ -211,33 +212,43 @@ func _add_detail_row(grid: GridContainer, label_text: String) -> Label:
     return value_label
 
 func show_classification(asset_id: String) -> void:
-    ## 显示指定资产的分类信息（异步从 Python Service 获取）
-    _asset_id = asset_id
-    _set_state("loading")
+	## 显示指定资产的分类信息（异步从 Python Service 获取）
+	_asset_id = asset_id
+	_request_generation += 1  # 递增代次，使旧的异步回调失效
+	_set_state("loading")
 
-    if _bridge == null:
-        _bridge = AssetRepositoryBridge.new()
+	if _bridge == null:
+		_bridge = AssetRepositoryBridge.new()
 
-    _bridge.get_classification_detail_async(asset_id, _on_classification_loaded)
+	var current_generation := _request_generation
+	_bridge.get_classification_detail_async(
+		asset_id,
+		_on_classification_loaded.bind(current_generation)
+	)
 
-func _on_classification_loaded(response: Dictionary) -> void:
-    ## 分类数据加载完成的回调（在主线程执行）
-    if response.get("status", "") != "ok":
-        _set_state("error")
-        var error_msg: String = response.get("error_message", "Unknown error")
-        _error_label.text = "Error: " + error_msg
-        return
+func _on_classification_loaded(generation: int, response: Dictionary) -> void:
+	## 分类数据加载完成的回调（在主线程执行）
+	# 异步竞态保护：验证响应是否属于当前请求代次
+	if generation != _request_generation:
+		# 旧请求的响应，丢弃
+		return
 
-    var data: Dictionary = response.get("data", {})
-    var current: Dictionary = data.get("current", {})
+	if response.get("status", "") != "ok":
+		_set_state("error")
+		var error_msg: String = response.get("error_message", "Unknown error")
+		_error_label.text = "Error: " + error_msg
+		return
 
-    if current.is_empty():
-        _set_state("idle")
-        _clear_display()
-        return
+	var data: Dictionary = response.get("data", {})
+	var current: Dictionary = data.get("current", {})
 
-    _set_state("success")
-    _display_classification(current)
+	if current.is_empty():
+		_set_state("idle")
+		_clear_display()
+		return
+
+	_set_state("success")
+	_display_classification(current)
 
 func _display_classification(classification: Dictionary) -> void:
     ## 显示分类数据
