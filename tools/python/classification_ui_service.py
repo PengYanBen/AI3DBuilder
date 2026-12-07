@@ -619,7 +619,15 @@ class ClassificationUIService:
         return result
 
     def _rollback_candidate(self, asset_key: str, candidate_id: str) -> None:
-        """回滚：从 History JSON 中删除指定的 Candidate 及其创建事件"""
+        """
+        回滚：从 History JSON 和 SQLite 中删除指定的 Candidate 及其创建事件。
+
+        JSON 是权威源，SQLite 是可重建索引：
+        - JSON 回滚成功后，尝试删除 SQLite 中的对应记录
+        - SQLite 删除失败时记录警告但不阻止回滚完成（可通过 reconcile 重建）
+        - JSON 回滚失败时抛出异常，上层需要知道回滚未成功
+        """
+        # 1. 回滚 JSON（权威源）
         try:
             history = self.history_repo._load_history(asset_key)
             history["candidates"] = [
@@ -634,11 +642,39 @@ class ClassificationUIService:
                 )
             ]
             self.history_repo._save_history(asset_key, history)
-        except Exception:
-            traceback.print_exc(file=sys.stderr)
+        except Exception as e:
+            # JSON 回滚失败是严重问题，不能静默吞掉
+            print(
+                f"[ROLLBACK_ERROR] Failed to rollback candidate "
+                f"{candidate_id} from JSON for asset_key={asset_key}: {e}",
+                file=sys.stderr,
+            )
+            raise
+
+        # 2. 同步删除 SQLite 索引（可重建，失败时记录警告）
+        if self.history_repo.db_path:
+            try:
+                self.history_repo._delete_candidate_from_db(candidate_id)
+                self.history_repo._delete_events_by_candidate_from_db(candidate_id)
+            except Exception as e:
+                # SQLite 是可重建索引，删除失败可通过 reconcile 恢复
+                print(
+                    f"[ROLLBACK_WARN] Failed to delete candidate {candidate_id} "
+                    f"from SQLite for asset_key={asset_key}: {e}. "
+                    f"Run reconcile to rebuild SQLite index.",
+                    file=sys.stderr,
+                )
 
     def _rollback_decision(self, asset_key: str, decision_id: str) -> None:
-        """回滚：从 History JSON 中删除指定的 Decision 及其事件"""
+        """
+        回滚：从 History JSON 和 SQLite 中删除指定的 Decision 及其事件。
+
+        JSON 是权威源，SQLite 是可重建索引：
+        - JSON 回滚成功后，尝试删除 SQLite 中的对应记录
+        - SQLite 删除失败时记录警告但不阻止回滚完成（可通过 reconcile 重建）
+        - JSON 回滚失败时抛出异常，上层需要知道回滚未成功
+        """
+        # 1. 回滚 JSON（权威源）
         try:
             history = self.history_repo._load_history(asset_key)
             history["decisions"] = [
@@ -650,8 +686,28 @@ class ClassificationUIService:
                 if e.get("decision_id") != decision_id
             ]
             self.history_repo._save_history(asset_key, history)
-        except Exception:
-            traceback.print_exc(file=sys.stderr)
+        except Exception as e:
+            # JSON 回滚失败是严重问题，不能静默吞掉
+            print(
+                f"[ROLLBACK_ERROR] Failed to rollback decision "
+                f"{decision_id} from JSON for asset_key={asset_key}: {e}",
+                file=sys.stderr,
+            )
+            raise
+
+        # 2. 同步删除 SQLite 索引（可重建，失败时记录警告）
+        if self.history_repo.db_path:
+            try:
+                self.history_repo._delete_decision_from_db(decision_id)
+                self.history_repo._delete_events_by_decision_from_db(decision_id)
+            except Exception as e:
+                # SQLite 是可重建索引，删除失败可通过 reconcile 恢复
+                print(
+                    f"[ROLLBACK_WARN] Failed to delete decision {decision_id} "
+                    f"from SQLite for asset_key={asset_key}: {e}. "
+                    f"Run reconcile to rebuild SQLite index.",
+                    file=sys.stderr,
+                )
 
 
 # ============================================================================

@@ -214,6 +214,7 @@ func show_editor(asset_id: String) -> void:
 	## 显示编辑器，加载 taxonomy 和当前分类数据
 	_asset_id = asset_id
 	_request_generation += 1  # 递增代次，使旧的异步回调失效
+	_submit_generation += 1  # 递增提交代次，使旧的提交回调失效
 	_taxonomy_loaded = false
 	_classification_loaded = false
 	_current_classification = {}
@@ -474,6 +475,7 @@ func _on_submit_pressed() -> void:
 	# 提交代次保护：切换资产后旧提交回调不能污染新资产界面
 	_submit_generation += 1
 	var current_submit_gen := _submit_generation
+	var submit_asset_id := _asset_id
 
 	_bridge.submit_override_async(
 		_asset_id,
@@ -484,7 +486,7 @@ func _on_submit_pressed() -> void:
 		_editing_tags,
 		notes,
 		_current_version,
-		_on_override_result.bind(current_submit_gen)
+		_on_override_result.bind(current_submit_gen, submit_asset_id)
 	)
 
 func _on_reset_pressed() -> void:
@@ -493,10 +495,10 @@ func _on_reset_pressed() -> void:
     _notes_input.text = ""
     _conflict_label.visible = false
 
-func _on_override_result(submit_gen: int, response: Dictionary) -> void:
+func _on_override_result(submit_gen: int, submit_asset_id: String, response: Dictionary) -> void:
 	## submit_override 结果回调
-	# 异步竞态保护：验证提交代次是否匹配
-	if submit_gen != _submit_generation:
+	# 异步竞态保护：验证提交代次和资产 ID 是否匹配
+	if submit_gen != _submit_generation or submit_asset_id != _asset_id:
 		# 旧提交的响应（用户已切换资产），丢弃
 		return
 

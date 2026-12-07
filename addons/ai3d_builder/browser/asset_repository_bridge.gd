@@ -212,22 +212,29 @@ func get_annotations(asset_id: String) -> Dictionary:
     return detail.get("annotations", {})
 
 func set_annotation(asset_id: String, key: String, value: String, user: String = "editor") -> bool:
-    ## 设置标注（写入 manifest JSON）
-    var manifest_path := _manifest_dir + "/" + asset_id + ".json"
-    var record := _load_manifest(manifest_path)
-    if record.is_empty():
-        return false
+	## 设置标注（写入 manifest JSON）
+	## 设计边界：
+	## - 只允许修改 annotations 字段，不能修改分类相关字段
+	## - Annotation 是轻量 key-value 元数据，不参与分类决策和审查流程
+	## - 与 Python Service 的并发写入风险：如果同时执行 submit_override，
+	##   可能发生丢失更新（最后写入者覆盖）。当前设计容忍此风险，
+	##   因为 annotation 和 classification 操作通常不会同时发生。
+	## - 如果未来 annotations 被纳入分类流程，需要通过 Python Service 统一管理
+	var manifest_path := _manifest_dir + "/" + asset_id + ".json"
+	var record := _load_manifest(manifest_path)
+	if record.is_empty():
+		return false
 
-    if not record.has("annotations"):
-        record["annotations"] = {}
+	if not record.has("annotations"):
+		record["annotations"] = {}
 
-    record["annotations"][key] = {
-        "value": value,
-        "set_by": user,
-        "set_at": Time.get_datetime_string_from_system(false, true)
-    }
+	record["annotations"][key] = {
+		"value": value,
+		"set_by": user,
+		"set_at": Time.get_datetime_string_from_system(false, true)
+	}
 
-    return _save_manifest(record, manifest_path)
+	return _save_manifest(record, manifest_path)
 
 func delete_annotation(asset_id: String, key: String) -> bool:
     ## 删除标注
@@ -327,14 +334,21 @@ func _load_manifest(path: String) -> Dictionary:
     return data
 
 func _save_manifest(record: Dictionary, path: String) -> bool:
-    ## 保存 manifest JSON 文件
-    var file := FileAccess.open(path, FileAccess.WRITE)
-    if file == null:
-        return false
-    var json_text := JSON.stringify(record, "  ")
-    file.store_string(json_text)
-    file.close()
-    return true
+	## 保存 manifest JSON 文件（原子写入：先写 .tmp 再 rename）
+	## 原子写入防止部分写入导致 JSON 损坏
+	var tmp_path := path + ".tmp"
+	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if file == null:
+		return false
+	var json_text := JSON.stringify(record, "  ")
+	file.store_string(json_text)
+	file.close()
+
+	var err := DirAccess.rename_absolute(tmp_path, path)
+	if err != OK:
+		DirAccess.remove_absolute(tmp_path)
+		return false
+	return true
 
 func _extract_summary(record: Dictionary, manifest_path: String) -> Dictionary:
     ## 从完整 manifest 记录提取搜索摘要
@@ -419,33 +433,71 @@ func _has_texture(analysis: Dictionary) -> bool:
 # ============================================================================
 
 func _ensure_request_dir() -> void:
-    ## 确保临时请求目录存在
-    if not DirAccess.dir_exists_absolute(_request_dir):
-        DirAccess.make_dir_recursive_absolute(_request_dir)
+	## 确保临时请求目录存在，并清理超过 24 小时的旧请求文件
+	## 失败请求文件保留用于诊断，但不会无限积累
+	if not DirAccess.dir_exists_absolute(_request_dir):
+		DirAccess.make_dir_recursive_absolute(_request_dir)
+	else:
+		_cleanup_stale_request_files()
+
+func _cleanup_stale_request_files() -> void:
+	## 清理超过 24 小时的旧请求文件（包括 .json 和 .json.tmp）
+	## 失败请求文件保留用于诊断，但超过 24 小时的会被自动清理
+	var now_unix := Time.get_unix_time_from_system()
+	var stale_threshold := 86400  # 24 小时（秒）
+	var dir := DirAccess.open(_request_dir)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		# 只清理 req_ 开头的文件（避免误删其他文件）
+		if file_name.begins_with("req_") and (file_name.ends_with(".json") or file_name.ends_with(".json.tmp")):
+			var file_path := _request_dir + "/" + file_name
+			var modified_time := FileAccess.get_modified_time(file_path)
+			if modified_time > 0 and (now_unix - modified_time) > stale_threshold:
+				DirAccess.remove_absolute(file_path)
+		file_name = dir.get_next()
+	dir.list_dir_end()
 
 func _generate_request_id() -> String:
-	## 生成唯一 request_id（使用时间戳 + 进程ID + 随机数，确保跨进程唯一性）
-	var timestamp := Time.get_ticks_msec()
+	## 生成唯一 request_id
+	## 使用微秒时间戳 + 进程ID + 随机数组合，确保跨进程唯一性
+	## 格式: req_{unix_micro}_{pid}_{random_6digit}
+	var unix_time := Time.get_unix_time_from_system()
+	var usec := int((unix_time - floor(unix_time)) * 1000000)
 	var pid := OS.get_process_id()
 	var random := randi() % 1000000
-	return "req_%d_%d_%06d" % [timestamp, pid, random]
+	return "req_%d_%d_%06d" % [int(unix_time) * 1000000 + usec, pid, random]
 
 func _write_request_file(request: Dictionary) -> String:
 	## 写入请求 JSON 文件，返回文件路径
-	## 使用 WRITE_EXCLUSIVE 模式，不覆盖已有文件
+	## 使用原子写入（先写 .tmp 文件，再 rename）避免 TOCTOU 竞态
+	## 失败请求文件保留在 _request_dir 中，可用于诊断
+	## 清理策略：应用启动时清理超过 24 小时的旧请求文件
 	var request_id: String = request.get("request_id", _generate_request_id())
 	var file_path := _request_dir + "/" + request_id + ".json"
-	# 如果文件已存在，生成新的 request_id
+	# 如果文件已存在（极小概率），生成新的 request_id
 	while FileAccess.file_exists(file_path):
 		request_id = _generate_request_id()
 		request["request_id"] = request_id
 		file_path = _request_dir + "/" + request_id + ".json"
-	var file := FileAccess.open(file_path, FileAccess.WRITE)
+
+	# 原子写入：先写临时文件，再 rename
+	var tmp_path := file_path + ".tmp"
+	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
-		push_error("Failed to write request file: " + file_path)
+		push_error("Failed to write request file: " + tmp_path)
 		return ""
 	file.store_string(JSON.stringify(request))
 	file.close()
+
+	# rename 实现原子性（DirAccess.rename 在同一文件系统上是原子的）
+	var err := DirAccess.rename_absolute(tmp_path, file_path)
+	if err != OK:
+		push_error("Failed to rename request file: " + tmp_path + " -> " + file_path)
+		DirAccess.remove_absolute(tmp_path)
+		return ""
 	return file_path
 
 func _execute_python_service(request_path: String) -> Dictionary:

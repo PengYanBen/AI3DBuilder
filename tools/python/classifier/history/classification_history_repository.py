@@ -92,6 +92,10 @@ class ClassificationHistoryRepository:
         1. 写入分类历史 JSON（权威源）
         2. 写入 SQLite 索引（如果配置了 db_path）
         3. 返回 CANDIDATE_CREATED 事件
+
+        异常处理：
+        - JSON 保存成功但 SQLite 失败时，从 JSON 中回滚已添加的记录
+        - 回滚失败时抛出 ClassificationHistoryError
         """
         history = self._load_history(candidate.asset_key)
 
@@ -118,13 +122,24 @@ class ClassificationHistoryRepository:
         event = ClassificationEvent.from_candidate(candidate)
         history["events"].append(event.to_dict())
 
-        # 保存
+        # 保存 JSON（权威源）
         self._save_history(candidate.asset_key, history)
 
-        # 同步 SQLite
+        # 同步 SQLite（搜索索引）
         if self.db_path:
-            self._upsert_candidate_to_db(candidate)
-            self._upsert_event_to_db(event)
+            try:
+                self._upsert_candidate_to_db(candidate)
+                self._upsert_event_to_db(event)
+            except Exception:
+                # SQLite 写入失败：从 JSON 中回滚已添加的记录
+                self._rollback_candidate_from_json(
+                    candidate.asset_key, candidate.candidate_id
+                )
+                raise ClassificationHistoryError(
+                    f"Failed to sync candidate {candidate.candidate_id} "
+                    f"to SQLite for asset_key={candidate.asset_key}. "
+                    f"JSON has been rolled back."
+                )
 
         return event
 
@@ -152,6 +167,10 @@ class ClassificationHistoryRepository:
         1. 写入分类历史 JSON（权威源）
         2. 写入 SQLite 索引（如果配置了 db_path）
         3. 返回对应的事件
+
+        异常处理：
+        - JSON 保存成功但 SQLite 失败时，从 JSON 中回滚已添加的记录
+        - 回滚失败时抛出 ClassificationHistoryError
         """
         history = self._load_history(decision.asset_key)
 
@@ -171,13 +190,24 @@ class ClassificationHistoryRepository:
         )
         history["events"].append(event.to_dict())
 
-        # 保存
+        # 保存 JSON（权威源）
         self._save_history(decision.asset_key, history)
 
-        # 同步 SQLite
+        # 同步 SQLite（搜索索引）
         if self.db_path:
-            self._upsert_decision_to_db(decision)
-            self._upsert_event_to_db(event)
+            try:
+                self._upsert_decision_to_db(decision)
+                self._upsert_event_to_db(event)
+            except Exception:
+                # SQLite 写入失败：从 JSON 中回滚已添加的记录
+                self._rollback_decision_from_json(
+                    decision.asset_key, decision.decision_id
+                )
+                raise ClassificationHistoryError(
+                    f"Failed to sync decision {decision.decision_id} "
+                    f"to SQLite for asset_key={decision.asset_key}. "
+                    f"JSON has been rolled back."
+                )
 
         return event
 
@@ -322,6 +352,95 @@ class ClassificationHistoryRepository:
                 event.decision_id,
                 event.created_at,
             ))
+
+    def _delete_candidate_from_db(self, candidate_id: str) -> None:
+        """从 SQLite 索引中删除指定 Candidate 记录"""
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute(
+                "DELETE FROM classification_candidates WHERE candidate_id = ?",
+                (candidate_id,),
+            )
+
+    def _delete_decision_from_db(self, decision_id: str) -> None:
+        """从 SQLite 索引中删除指定 Decision 记录"""
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute(
+                "DELETE FROM classification_decisions WHERE decision_id = ?",
+                (decision_id,),
+            )
+
+    def _delete_events_by_candidate_from_db(self, candidate_id: str) -> None:
+        """从 SQLite 索引中删除与指定 Candidate 关联的 Event 记录"""
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute(
+                "DELETE FROM classification_events WHERE candidate_id = ?",
+                (candidate_id,),
+            )
+
+    def _delete_events_by_decision_from_db(self, decision_id: str) -> None:
+        """从 SQLite 索引中删除与指定 Decision 关联的 Event 记录"""
+        from database import DatabaseConnection
+
+        conn_manager = DatabaseConnection(self.db_path)
+        with conn_manager as conn:
+            conn.execute(
+                "DELETE FROM classification_events WHERE decision_id = ?",
+                (decision_id,),
+            )
+
+    def _rollback_candidate_from_json(
+        self, asset_key: str, candidate_id: str
+    ) -> None:
+        """
+        从 JSON 中回滚指定 Candidate 及其创建事件。
+
+        用于 add_candidate 的 SQLite 写入失败时恢复 JSON 一致性。
+        与 Service 层的 _rollback_candidate 不同，此方法不涉及 SQLite 删除
+        （因为 SQLite 写入本来就失败了）。
+        """
+        history = self._load_history(asset_key)
+        history["candidates"] = [
+            c for c in history.get("candidates", [])
+            if c.get("candidate_id") != candidate_id
+        ]
+        history["events"] = [
+            e for e in history.get("events", [])
+            if not (
+                e.get("candidate_id") == candidate_id
+                and e.get("event_type") == "candidate_created"
+            )
+        ]
+        self._save_history(asset_key, history)
+
+    def _rollback_decision_from_json(
+        self, asset_key: str, decision_id: str
+    ) -> None:
+        """
+        从 JSON 中回滚指定 Decision 及其事件。
+
+        用于 add_decision 的 SQLite 写入失败时恢复 JSON 一致性。
+        与 Service 层的 _rollback_decision 不同，此方法不涉及 SQLite 删除
+        （因为 SQLite 写入本来就失败了）。
+        """
+        history = self._load_history(asset_key)
+        history["decisions"] = [
+            d for d in history.get("decisions", [])
+            if d.get("decision_id") != decision_id
+        ]
+        history["events"] = [
+            e for e in history.get("events", [])
+            if e.get("decision_id") != decision_id
+        ]
+        self._save_history(asset_key, history)
 
     # ========================================================================
     # 恢复和重建

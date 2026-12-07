@@ -27,7 +27,10 @@ from .classification_candidate import ClassificationCandidate
 from .classification_decision import ClassificationDecision, DecisionType
 from .classification_event import ClassificationEvent, EventType
 from .classification_resolver import ClassificationResolver
-from .classification_history_repository import ClassificationHistoryRepository
+from .classification_history_repository import (
+    ClassificationHistoryRepository,
+    ClassificationHistoryError,
+)
 
 __all__ = [
     "ClassificationSource",
@@ -38,4 +41,5 @@ __all__ = [
     "EventType",
     "ClassificationResolver",
     "ClassificationHistoryRepository",
+    "ClassificationHistoryError",
 ]

@@ -75,10 +75,22 @@ class AssetRepository:
         更新 manifest JSON + 同步 SQLite 索引。
 
         updates 中的字段会合并到现有 manifest 中。
+
+        部分成功恢复：
+        - 如果 Manifest JSON 保存成功但 SQLite 更新失败，
+          会恢复 Manifest JSON 到旧值并抛出异常。
+        - Manifest JSON 是权威源，SQLite 是可重建索引。
+        - SQLite 失败时恢复 Manifest 保证两者一致性。
         """
         record = self.read(asset_id)
         if record is None:
             return None
+
+        # 保存旧 Manifest 内容（用于 SQLite 失败时恢复）
+        manifest_path = os.path.join(self.manifest_dir, f"{asset_id}.json")
+        old_record = None
+        if os.path.isfile(manifest_path):
+            old_record = load_manifest(manifest_path)
 
         # 深度合并 updates
         for key, value in updates.items():
@@ -90,12 +102,21 @@ class AssetRepository:
         # 重新验证
         validate_manifest_record(record)
 
-        # 保存
-        manifest_path = os.path.join(self.manifest_dir, f"{asset_id}.json")
+        # 保存 Manifest JSON（权威源）
         save_manifest(record, manifest_path)
 
-        # 同步 DB
-        self._upsert_db_entry(record, manifest_path)
+        # 同步 SQLite（搜索索引）
+        try:
+            self._upsert_db_entry(record, manifest_path)
+        except Exception:
+            # SQLite 更新失败：恢复 Manifest JSON 到旧值
+            if old_record is not None:
+                try:
+                    save_manifest(old_record, manifest_path)
+                except Exception:
+                    # 恢复也失败，这是严重问题
+                    pass
+            raise
 
         return record
 
