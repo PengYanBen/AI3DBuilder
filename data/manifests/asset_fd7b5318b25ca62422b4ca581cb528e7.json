@@ -1,0 +1,237 @@
+{
+  "schema_version": "2.0",
+  "asset_id": "asset_fd7b5318b25ca62422b4ca581cb528e7",
+  "source": {
+    "library_id": "glTF (Godot)",
+    "relative_path": "Brick_InteriorWall_3.gltf",
+    "extension": ".gltf",
+    "sha256": "051f9c674d87e1c6776bf4ade73f2a4b6d7c06d3744e83282f82ab382e5eeb77",
+    "file_size_bytes": 2728,
+    "imported_resource_path": "res://tests/_godot_import_test/_test_import.gltf"
+  },
+  "analysis": {
+    "status": "succeeded",
+    "analyzer_version": "1.0.0",
+    "coordinate_frame": {
+      "up_axis": "+Y",
+      "forward_axis": "-Z",
+      "unit": "meter",
+      "bounds_reference": "asset_local",
+      "analysis_up_axis": "+Z",
+      "analysis_forward_axis": "-Y",
+      "source_to_analysis_transform": "rotate -90° around X axis (Y→Z, Z→-Y)"
+    },
+    "source_root_transform": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        0.2,
+        0.0
+      ],
+      "max": [
+        1.0,
+        0.2,
+        3.0
+      ],
+      "dimensions": [
+        2.0,
+        0.0,
+        3.0
+      ],
+      "reference": "asset_local"
+    },
+    "mesh_count": 1,
+    "node_count": 1,
+    "collision_node_count": 0,
+    "nodes": [
+      {
+        "node_path": "Brick_InteriorWall_3",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "",
+        "inherit_transform": false,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "Cube.832",
+        "vertex_count": 8,
+        "face_count": 4,
+        "bounds": {
+          "min": [
+            -1.0,
+            0.2,
+            0.0
+          ],
+          "max": [
+            1.0,
+            0.2,
+            3.0
+          ],
+          "dimensions": [
+            2.0,
+            0.0,
+            3.0
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            0.0,
+            0.2,
+            1.5
+          ],
+          "origin_offset_from_center": [
+            -0.0,
+            -0.2,
+            -1.5
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -1.0,
+            0.2,
+            0.0
+          ],
+          "max": [
+            1.0,
+            0.2,
+            3.0
+          ],
+          "dimensions": [
+            2.0,
+            0.0,
+            3.0
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "slot_index": 0,
+        "material_name": "MI_InteriorWall",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [
+          {
+            "node_name": "图像纹理",
+            "status": "packed",
+            "image_name": "T_RedBrick_BaseColor",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.001",
+            "status": "packed",
+            "image_name": "T_RedBrick_ORM",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.002",
+            "status": "packed",
+            "image_name": "T_RedBrick_Normal",
+            "filepath": "",
+            "is_packed": true
+          }
+        ],
+        "warnings": []
+      }
+    ],
+    "warnings": [],
+    "source_materials": [
+      {
+        "name": "MI_InteriorWall",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorAlpha": 1.0,
+        "doubleSided": true,
+        "metallicFactor": 1.0,
+        "roughnessFactor": 1.0
+      }
+    ],
+    "blender_version": "Blender 4.5.16 LTS",
+    "godot_version": "4.7.2.stable.official.ed1daf0bf",
+    "settings_hash": "3ad92f5fde756ce90e4268249336e027b5403ef1b2f0a3c9500d064c198f4246",
+    "thumbnail": {
+      "project_relative_path": "res://data/thumbnails/asset_fd7b5318b25ca62422b4ca581cb528e7/asset_fd7b5318b25ca62422b4ca581cb528e7_perspective.png",
+      "status": "available",
+      "camera_profile": "four_view_ortho"
+    }
+  },
+  "classification": {
+    "category": "architecture",
+    "subcategory": "wall",
+    "confidence": 1.0,
+    "provenance": "human",
+    "needs_review": false,
+    "original_category": "unknown",
+    "original_subcategory": "unknown",
+    "migration_version": "2.0",
+    "migration_status": "migrated",
+    "migrated_at": "2026-12-06T17:43:53.784725+00:00",
+    "role": "structural_wall_segment",
+    "facade_orientation": "north",
+    "tags": [
+      "brick",
+      "interior"
+    ],
+    "evidence": [
+      "Human override: Test override from CLI"
+    ],
+    "classifier_name": "human",
+    "classifier_version": "1.0.0",
+    "matched_rules": [],
+    "conflicts": []
+  },
+  "review": {
+    "status": "reviewed",
+    "reviewed_at": "2026-12-07T05:49:09.603791+00:00",
+    "reviewed_by": "human"
+  },
+  "annotations": {}
+}

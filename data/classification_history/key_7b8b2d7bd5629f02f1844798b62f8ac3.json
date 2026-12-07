@@ -1,0 +1,348 @@
+{
+  "schema_version": "1.0",
+  "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+  "candidates": [
+    {
+      "candidate_id": "cand_f195dd25e8c5f940",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "source": "human",
+      "category": "prop",
+      "subcategory": "unknown",
+      "role": "none",
+      "facade_orientation": "unknown",
+      "confidence": 1.0,
+      "tags": [
+        "test_tag"
+      ],
+      "needs_review": false,
+      "evidence": [
+        "Human override: Test override"
+      ],
+      "matched_rules": [],
+      "conflicts": [],
+      "provider_name": "",
+      "model_name": "",
+      "model_version": "",
+      "classifier_name": "human",
+      "classifier_version": "1.0.0",
+      "taxonomy_version": "1.0",
+      "created_at": "2026-12-07T06:10:23.497372+00:00",
+      "input_fingerprint": "",
+      "metadata": {}
+    },
+    {
+      "candidate_id": "cand_4100d861326b4ab9",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "source": "human",
+      "category": "prop",
+      "subcategory": "decoration",
+      "role": "none",
+      "facade_orientation": "unknown",
+      "confidence": 1.0,
+      "tags": [
+        "test_tag"
+      ],
+      "needs_review": false,
+      "evidence": [
+        "Human override: Test override"
+      ],
+      "matched_rules": [],
+      "conflicts": [],
+      "provider_name": "",
+      "model_name": "",
+      "model_version": "",
+      "classifier_name": "human",
+      "classifier_version": "1.0.0",
+      "taxonomy_version": "1.0",
+      "created_at": "2026-12-07T06:13:54.204198+00:00",
+      "input_fingerprint": "",
+      "metadata": {}
+    }
+  ],
+  "decisions": [
+    {
+      "decision_id": "dec_618bf39e0646b38a",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "candidate_id": "cand_f195dd25e8c5f940",
+      "decision_type": "override",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "unknown",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "reason": "Test override",
+      "created_at": "2026-12-07T06:10:23.497372+00:00",
+      "actor_type": "human",
+      "metadata": {}
+    },
+    {
+      "decision_id": "dec_d849ba9941af981c",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "candidate_id": "cand_4100d861326b4ab9",
+      "decision_type": "override",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "reason": "Test override",
+      "created_at": "2026-12-07T06:13:54.204198+00:00",
+      "actor_type": "human",
+      "metadata": {}
+    }
+  ],
+  "events": [
+    {
+      "event_id": "evt_2a024f040d3e39ca",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "candidate_created",
+      "source": "human",
+      "candidate_id": "cand_f195dd25e8c5f940",
+      "decision_id": "",
+      "previous_classification": null,
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "unknown",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T06:10:23.497644+00:00",
+      "metadata": {
+        "category": "prop",
+        "subcategory": "unknown",
+        "confidence": 1.0,
+        "taxonomy_version": "1.0"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_b67395fa7bd97a2e",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "decision_overridden",
+      "source": "human",
+      "candidate_id": "cand_f195dd25e8c5f940",
+      "decision_id": "dec_618bf39e0646b38a",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "unknown",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T06:10:23.617485+00:00",
+      "metadata": {
+        "reason": "Test override",
+        "actor_type": "human"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_833e5610615ab2c4",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "candidate_created",
+      "source": "human",
+      "candidate_id": "cand_4100d861326b4ab9",
+      "decision_id": "",
+      "previous_classification": null,
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T06:13:54.204740+00:00",
+      "metadata": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "confidence": 1.0,
+        "taxonomy_version": "1.0"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_560a43cab7a967d2",
+      "asset_key": "key_7b8b2d7bd5629f02f1844798b62f8ac3",
+      "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+      "event_type": "decision_overridden",
+      "source": "human",
+      "candidate_id": "cand_4100d861326b4ab9",
+      "decision_id": "dec_d849ba9941af981c",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "prop",
+        "subcategory": "decoration",
+        "role": "none",
+        "tags": [
+          "test_tag"
+        ],
+        "facade_orientation": "unknown",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T06:13:54.248038+00:00",
+      "metadata": {
+        "reason": "Test override",
+        "actor_type": "human"
+      },
+      "schema_version": "1.0"
+    }
+  ]
+}

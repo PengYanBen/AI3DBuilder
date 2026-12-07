@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/ai_classification_request_v1.json",
+  "title": "AI Classification Request V1",
+  "description": "Request model for AI-based asset classification. Schema version 1.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "asset_id",
+    "asset_key",
+    "taxonomy_version",
+    "asset_name",
+    "source_format"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique request identifier (UUID)"
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Asset identifier from Manifest"
+    },
+    "asset_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable asset key (library_id + relative_path hash)"
+    },
+    "taxonomy_version": {
+      "type": "string",
+      "description": "Classification taxonomy version"
+    },
+    "asset_name": {
+      "type": "string",
+      "description": "Asset filename"
+    },
+    "source_format": {
+      "type": "string",
+      "description": "Source file extension (e.g. .glb, .gltf)"
+    },
+    "node_names": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Node names from analysis"
+    },
+    "mesh_names": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Mesh names from analysis"
+    },
+    "material_names": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Material names from analysis"
+    },
+    "dimensions": {
+      "type": "object",
+      "description": "Asset dimensions {x, y, z}",
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "z": {"type": "number"}
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "description": "Asset bounds {min, max, dimensions}",
+      "properties": {
+        "min": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+        "max": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+        "dimensions": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+      }
+    },
+    "mesh_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "node_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "existing_classification": {
+      "type": ["object", "null"],
+      "description": "Current classification from Manifest (if any)"
+    },
+    "deterministic_result": {
+      "type": ["object", "null"],
+      "description": "Deterministic classifier result (if available)"
+    },
+    "image_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["image_id", "image_type", "reference"],
+        "properties": {
+          "image_id": {"type": "string"},
+          "image_type": {
+            "type": "string",
+            "enum": ["thumbnail", "front_view", "side_view", "top_view", "perspective_view", "custom"]
+          },
+          "reference": {"type": "string"},
+          "mime_type": {"type": ["string", "null"]},
+          "width": {"type": ["integer", "null"]},
+          "height": {"type": ["integer", "null"]}
+        }
+      },
+      "description": "Image input references (URL/path/base64)"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional metadata"
+    }
+  }
+}

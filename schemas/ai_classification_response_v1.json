@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/ai_classification_response_v1.json",
+  "title": "AI Classification Response V1",
+  "description": "Response model for AI-based asset classification. Schema version 1.0. Taxonomy dynamic values are validated at runtime via ClassificationTaxonomy, not by static schema enums.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "asset_id",
+    "provider_name",
+    "model_name",
+    "taxonomy_version",
+    "category",
+    "subcategory",
+    "role",
+    "facade_orientation",
+    "confidence",
+    "needs_review"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Must match the request_id from AIClassificationRequest"
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Must match the asset_id from AIClassificationRequest"
+    },
+    "provider_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Provider identifier (e.g. mock, openai, nvidia)"
+    },
+    "model_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Model name used for classification"
+    },
+    "model_version": {
+      "type": ["string", "null"],
+      "description": "Model version (optional)"
+    },
+    "taxonomy_version": {
+      "type": "string",
+      "description": "Taxonomy version used by the provider"
+    },
+    "category": {
+      "type": "string",
+      "description": "Primary category. Runtime-validated against ClassificationTaxonomy."
+    },
+    "subcategory": {
+      "type": "string",
+      "description": "Subcategory within the category. Runtime-validated."
+    },
+    "role": {
+      "type": "string",
+      "description": "Assembly role. Runtime-validated against ClassificationTaxonomy."
+    },
+    "facade_orientation": {
+      "type": "string",
+      "description": "Facade orientation. Runtime-validated. Must be one of: unknown, north, south, east, west."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "AI confidence score (0.0-1.0)"
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "maxLength": 64},
+      "description": "Classification tags"
+    },
+    "description": {
+      "type": ["string", "null"],
+      "description": "Human-readable description (auxiliary, not validation basis)"
+    },
+    "reasoning_summary": {
+      "type": ["string", "null"],
+      "description": "AI reasoning summary (auxiliary, not validation basis)"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["evidence_type", "source", "observation", "supports"],
+        "properties": {
+          "evidence_type": {
+            "type": "string",
+            "enum": ["geometry", "dimensions", "node_name", "mesh_name", "material", "image", "metadata", "other"]
+          },
+          "source": {"type": "string"},
+          "observation": {"type": "string"},
+          "supports": {"type": "string"},
+          "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+        }
+      },
+      "description": "Structured classification evidence"
+    },
+    "needs_review": {
+      "type": "boolean",
+      "description": "Whether human review is required"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Warnings about incomplete input, model anomalies, or validation issues"
+    },
+    "response_metadata": {
+      "type": "object",
+      "description": "Provider-specific metadata"
+    }
+  }
+}

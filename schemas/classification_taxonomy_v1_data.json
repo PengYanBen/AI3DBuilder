@@ -1,0 +1,135 @@
+{
+  "taxonomy_version": "1.0",
+  "categories": [
+    {
+      "name": "architecture",
+      "description": "Building components and structural elements of constructed environments.",
+      "subcategories": [
+        {"name": "wall", "description": "Vertical structural or partition elements."},
+        {"name": "floor", "description": "Horizontal walking surfaces and foundations."},
+        {"name": "roof", "description": "Top covering elements of buildings."},
+        {"name": "door", "description": "Passable openings in walls or partitions."},
+        {"name": "window", "description": "Transparent openings in walls for light/visibility."},
+        {"name": "stairs", "description": "Step structures for vertical movement between levels."},
+        {"name": "building", "description": "Complete or partial building structures."}
+      ]
+    },
+    {
+      "name": "structural",
+      "description": "Load-bearing and foundational structural elements.",
+      "subcategories": [
+        {"name": "column", "description": "Vertical load-bearing pillars."},
+        {"name": "beam", "description": "Horizontal load-bearing elements."},
+        {"name": "pillar", "description": "Decorative or supporting vertical posts."},
+        {"name": "foundation", "description": "Base structural elements transferring loads to ground."}
+      ]
+    },
+    {
+      "name": "prop",
+      "description": "Decorative and functional objects placed in environments.",
+      "subcategories": [
+        {"name": "furniture", "description": "Movable indoor objects like chairs, tables, shelves."},
+        {"name": "street_furniture", "description": "Outdoor urban objects like benches, bollards, planters."},
+        {"name": "decoration", "description": "Ornamental objects with no structural function."}
+      ]
+    },
+    {
+      "name": "nature",
+      "description": "Natural organic elements in outdoor environments.",
+      "subcategories": [
+        {"name": "tree", "description": "Large woody plants with trunk and canopy."},
+        {"name": "rock", "description": "Natural stone formations and boulders."},
+        {"name": "plant", "description": "Small vegetation including bushes, grass, flowers."},
+        {"name": "terrain", "description": "Ground surface features like hills, cliffs, ground planes."}
+      ]
+    },
+    {
+      "name": "vehicle",
+      "description": "Transportation vehicles and mobile units.",
+      "subcategories": [
+        {"name": "car", "description": "Small passenger road vehicles."},
+        {"name": "truck", "description": "Large cargo or utility road vehicles."},
+        {"name": "aircraft", "description": "Flying vehicles including planes and helicopters."}
+      ]
+    },
+    {
+      "name": "character",
+      "description": "Animated or static character entities.",
+      "subcategories": [
+        {"name": "human", "description": "Humanoid characters."},
+        {"name": "creature", "description": "Non-human organic creatures and animals."},
+        {"name": "robot", "description": "Mechanical or synthetic humanoid entities."}
+      ]
+    },
+    {
+      "name": "environment",
+      "description": "Large-scale environmental and infrastructure elements.",
+      "subcategories": [
+        {"name": "road", "description": "Paved or unpaved road surfaces and segments."},
+        {"name": "water", "description": "Water bodies including rivers, lakes, pools."},
+        {"name": "bridge", "description": "Structures spanning gaps or water."},
+        {"name": "landscape", "description": "Composite landscape features and ground formations."}
+      ]
+    },
+    {
+      "name": "other",
+      "description": "Assets that do not fit any defined category.",
+      "subcategories": [
+        {"name": "unknown", "description": "Default subcategory when classification has not been determined."}
+      ]
+    }
+  ],
+  "facade_orientations": ["unknown", "north", "south", "east", "west"],
+  "roles": [
+    {
+      "name": "structural_wall_segment",
+      "description": "A wall segment that forms part of a building's structural frame.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "wall_corner",
+      "description": "A corner piece connecting two wall segments at an angle.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "door_module",
+      "description": "A door assembly that fits into a wall opening.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "window_module",
+      "description": "A window assembly that fits into a wall opening.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "floor_module",
+      "description": "A floor or foundation segment.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "roof_module",
+      "description": "A roof segment or complete roof assembly.",
+      "applicable_categories": ["architecture"]
+    },
+    {
+      "name": "road_segment",
+      "description": "A road piece for assembling road networks.",
+      "applicable_categories": ["environment"]
+    },
+    {
+      "name": "road_intersection",
+      "description": "A road intersection piece connecting multiple road segments.",
+      "applicable_categories": ["environment"]
+    },
+    {
+      "name": "decoration",
+      "description": "A purely decorative element with no structural role.",
+      "applicable_categories": ["prop", "nature"]
+    },
+    {
+      "name": "none",
+      "description": "No specific assembly role. Used for assets that are not modular building components.",
+      "applicable_categories": []
+    }
+  ]
+}

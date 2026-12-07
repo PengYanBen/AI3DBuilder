@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/classification_migration_v1.json",
+  "title": "AI 3D Environment Builder Classification Migration V1",
+  "description": "Migration rules for converting legacy classification values to taxonomy v1.0. Each rule maps an old value to a new value or flags it for manual review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["migration_version", "category_mappings", "subcategory_mappings", "provenance_mappings", "default_strategy"],
+  "properties": {
+    "migration_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "category_mappings": {
+      "type": "array",
+      "description": "Mapping rules for classification.category values.",
+      "items": {
+        "$ref": "#/$defs/category_mapping"
+      }
+    },
+    "subcategory_mappings": {
+      "type": "array",
+      "description": "Mapping rules for classification.subcategory values, scoped by old category.",
+      "items": {
+        "$ref": "#/$defs/subcategory_mapping"
+      }
+    },
+    "provenance_mappings": {
+      "type": "array",
+      "description": "Mapping rules for classification.provenance values.",
+      "items": {
+        "$ref": "#/$defs/provenance_mapping"
+      }
+    },
+    "default_strategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unmapped_category", "unmapped_subcategory", "unmapped_provenance"],
+      "properties": {
+        "unmapped_category": {
+          "type": "string",
+          "description": "Target category when no mapping rule matches. Must be a valid taxonomy v1.0 category.",
+          "enum": ["architecture", "structural", "prop", "nature", "vehicle", "character", "environment", "other"]
+        },
+        "unmapped_subcategory": {
+          "type": "string",
+          "description": "Target subcategory when no mapping rule matches.",
+          "enum": ["unknown"]
+        },
+        "unmapped_provenance": {
+          "type": "string",
+          "description": "Target provenance when no mapping rule matches.",
+          "enum": ["unknown", "rules", "ai", "hybrid", "human"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "category_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["old_value", "new_value", "strategy"],
+      "properties": {
+        "old_value": {
+          "type": "string",
+          "description": "The legacy category value to map from."
+        },
+        "new_value": {
+          "type": "string",
+          "description": "The taxonomy v1.0 category to map to.",
+          "enum": ["architecture", "structural", "prop", "nature", "vehicle", "character", "environment", "other"]
+        },
+        "strategy": {
+          "type": "string",
+          "enum": ["automatic", "manual_review"],
+          "description": "automatic = apply mapping without human intervention; manual_review = flag for human inspection."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Explanation of why this mapping was chosen."
+        }
+      }
+    },
+    "subcategory_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["old_category", "old_value", "new_value", "strategy"],
+      "properties": {
+        "old_category": {
+          "type": "string",
+          "description": "The legacy category context for this subcategory mapping."
+        },
+        "old_value": {
+          "type": "string",
+          "description": "The legacy subcategory value to map from."
+        },
+        "new_category": {
+          "type": "string",
+          "description": "The taxonomy v1.0 category context for the new subcategory.",
+          "enum": ["architecture", "structural", "prop", "nature", "vehicle", "character", "environment", "other"]
+        },
+        "new_value": {
+          "type": "string",
+          "description": "The taxonomy v1.0 subcategory to map to."
+        },
+        "strategy": {
+          "type": "string",
+          "enum": ["automatic", "manual_review"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["old_value", "new_value", "strategy"],
+      "properties": {
+        "old_value": {
+          "type": "string",
+          "description": "The legacy provenance value to map from."
+        },
+        "new_value": {
+          "type": "string",
+          "enum": ["unknown", "rules", "ai", "hybrid", "human"]
+        },
+        "strategy": {
+          "type": "string",
+          "enum": ["automatic", "manual_review"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

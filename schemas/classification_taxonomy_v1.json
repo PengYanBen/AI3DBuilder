@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/classification_taxonomy_v1.json",
+  "title": "AI 3D Environment Builder Classification Taxonomy V1",
+  "description": "Versioned classification taxonomy defining all valid categories, subcategories, roles, and facade orientations. This schema is the single source of truth for the classification system — no classifier (deterministic, AI, or human) may produce a category not defined here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["taxonomy_version", "categories", "facade_orientations", "roles"],
+  "properties": {
+    "taxonomy_version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Version of the classification taxonomy. Increment when categories/subcategories/roles are added or changed."
+    },
+    "categories": {
+      "type": "array",
+      "description": "All valid top-level categories. A classifier may only assign a category from this list. 'unknown' is always valid.",
+      "items": {
+        "$ref": "#/$defs/category_definition"
+      }
+    },
+    "facade_orientations": {
+      "type": "array",
+      "description": "All valid facade orientation values.",
+      "items": {
+        "type": "string",
+        "enum": ["unknown", "north", "south", "east", "west"]
+      }
+    },
+    "roles": {
+      "type": "array",
+      "description": "All valid assembly roles. Roles describe the function of an asset in a building composition, distinct from category (what it is) and tags (free-form attributes).",
+      "items": {
+        "$ref": "#/$defs/role_definition"
+      }
+    }
+  },
+  "$defs": {
+    "category_definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "subcategories"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Category name. Must be unique across all categories.",
+          "pattern": "^[a-z][a-z_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of this category."
+        },
+        "subcategories": {
+          "type": "array",
+          "description": "All valid subcategories for this category. Only the 'other' category may have an 'unknown' subcategory; all other categories must specify a concrete subcategory or use 'other.unknown' as the fallback.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z_]*$"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "role_definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Role name. Must be unique across all roles.",
+          "pattern": "^[a-z][a-z_]*$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "applicable_categories": {
+          "type": "array",
+          "description": "Categories for which this role is typically relevant. Empty array means applicable to all categories.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

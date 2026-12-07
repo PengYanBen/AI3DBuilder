@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/scene_manifest_v1.json",
+  "title": "AI 3D Environment Builder Scene Manifest V1",
+  "description": "Versioned record for a generated scene/prefab. Replace example.invalid with the project's published schema URI if one is later established.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scene_id",
+    "recipe_id",
+    "manifest_revision",
+    "generator_version",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "scene_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+    },
+    "recipe_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "manifest_revision": {
+      "type": "string"
+    },
+    "generator_version": {
+      "type": "string"
+    },
+    "godot_version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "validated",
+        "approved",
+        "rejected"
+      ]
+    },
+    "scene_path": {
+      "type": "string",
+      "description": "Project-relative res:// path to the generated .tscn file"
+    },
+    "node_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "module_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "validation_report_path": {
+      "type": "string"
+    },
+    "preview_status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "unavailable",
+        "failed"
+      ]
+    },
+    "preview_path": {
+      "type": "string"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "module_id": { "type": "string" }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

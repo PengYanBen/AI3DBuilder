@@ -1,0 +1,37 @@
+# Environment
+.env
+
+# Godot
+.godot/
+*.import
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# CodeArts
+.codeartsdoer/
+.security/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime data (large, regenerable)
+data/asset_index.db
+data/imported/
+data/previews/
+data/thumbnails/
+data/tmp/
+data/manifests_backup/
+data/manifests_backup_pre_v2/
+data/source/
+data/prefabs/
+
+# Reports (generated)
+reports/

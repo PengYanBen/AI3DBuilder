@@ -1,0 +1,523 @@
+{
+  "schema_version": "2.0",
+  "asset_id": "asset_bb7c5eeae97464664ed58bba1e754d1e",
+  "source": {
+    "library_id": "_validation_test",
+    "relative_path": "multi_mesh_test.glb",
+    "extension": ".glb",
+    "sha256": "486f52742bab495c5db3ec776b84181d1fff322f28fdf1ce2fa9d2679e889d14",
+    "file_size_bytes": 92088,
+    "imported_resource_path": "res://tests/_godot_import_test/_test_import.glb"
+  },
+  "analysis": {
+    "status": "succeeded",
+    "analyzer_version": "1.0.0",
+    "coordinate_frame": {
+      "up_axis": "+Y",
+      "forward_axis": "-Z",
+      "unit": "meter",
+      "bounds_reference": "asset_local",
+      "analysis_up_axis": "+Z",
+      "analysis_forward_axis": "-Y",
+      "source_to_analysis_transform": "rotate -90° around X axis (Y→Z, Z→-Y)"
+    },
+    "source_root_transform": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        0.0
+      ],
+      "max": [
+        1.0,
+        1.0,
+        3.3
+      ],
+      "dimensions": [
+        2.0,
+        2.0,
+        3.3
+      ],
+      "reference": "asset_local"
+    },
+    "mesh_count": 4,
+    "node_count": 5,
+    "collision_node_count": 0,
+    "nodes": [
+      {
+        "node_path": "Lighthouse",
+        "node_type": "EMPTY",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "",
+        "inherit_transform": false,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        }
+      },
+      {
+        "node_path": "Lighthouse/Base",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.15
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "Lighthouse",
+        "inherit_transform": true,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "柱体",
+        "vertex_count": 192,
+        "face_count": 124,
+        "bounds": {
+          "min": [
+            -1.0,
+            -1.0,
+            -0.15
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.15
+          ],
+          "dimensions": [
+            2.0,
+            2.0,
+            0.3
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "origin_offset_from_center": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -1.0,
+            -1.0,
+            0.0
+          ],
+          "max": [
+            1.0,
+            1.0,
+            0.3
+          ],
+          "dimensions": [
+            2.0,
+            2.0,
+            0.3
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      },
+      {
+        "node_path": "Lighthouse/Pillar",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            1.3
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "Lighthouse",
+        "inherit_transform": true,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "柱体.001",
+        "vertex_count": 192,
+        "face_count": 124,
+        "bounds": {
+          "min": [
+            -0.3,
+            -0.3,
+            -1.0
+          ],
+          "max": [
+            0.3,
+            0.3,
+            1.0
+          ],
+          "dimensions": [
+            0.6,
+            0.6,
+            2.0
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "origin_offset_from_center": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -0.3,
+            -0.3,
+            0.3
+          ],
+          "max": [
+            0.3,
+            0.3,
+            2.3
+          ],
+          "dimensions": [
+            0.6,
+            0.6,
+            2.0
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      },
+      {
+        "node_path": "Lighthouse/Platform",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            2.4
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "Lighthouse",
+        "inherit_transform": true,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "柱体.002",
+        "vertex_count": 192,
+        "face_count": 124,
+        "bounds": {
+          "min": [
+            -0.8,
+            -0.8,
+            -0.1
+          ],
+          "max": [
+            0.8,
+            0.8,
+            0.1
+          ],
+          "dimensions": [
+            1.6,
+            1.6,
+            0.2
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "origin_offset_from_center": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -0.8,
+            -0.8,
+            2.3
+          ],
+          "max": [
+            0.8,
+            0.8,
+            2.5
+          ],
+          "dimensions": [
+            1.6,
+            1.6,
+            0.2
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      },
+      {
+        "node_path": "Lighthouse/Top",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            2.9
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "Lighthouse",
+        "inherit_transform": true,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "球体",
+        "vertex_count": 1984,
+        "face_count": 960,
+        "bounds": {
+          "min": [
+            -0.4,
+            -0.4,
+            -0.4
+          ],
+          "max": [
+            0.4,
+            0.4,
+            0.4
+          ],
+          "dimensions": [
+            0.799999,
+            0.8,
+            0.8
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "origin_offset_from_center": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -0.4,
+            -0.4,
+            2.5
+          ],
+          "max": [
+            0.4,
+            0.4,
+            3.3
+          ],
+          "dimensions": [
+            0.799999,
+            0.8,
+            0.8
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "slot_index": 0,
+        "material_name": "ConcreteMat",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [],
+        "warnings": []
+      },
+      {
+        "slot_index": 0,
+        "material_name": "RedMetalMat",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [],
+        "warnings": []
+      },
+      {
+        "slot_index": 0,
+        "material_name": "ConcreteMat",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [],
+        "warnings": []
+      },
+      {
+        "slot_index": 0,
+        "material_name": "RedMetalMat",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [],
+        "warnings": []
+      }
+    ],
+    "warnings": [],
+    "source_materials": [
+      {
+        "name": "ConcreteMat",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          0.800000011920929,
+          0.800000011920929,
+          0.800000011920929,
+          1
+        ],
+        "baseColorAlpha": 1,
+        "doubleSided": true,
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      },
+      {
+        "name": "RedMetalMat",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          0.800000011920929,
+          0.800000011920929,
+          0.800000011920929,
+          1
+        ],
+        "baseColorAlpha": 1,
+        "doubleSided": true,
+        "metallicFactor": 0,
+        "roughnessFactor": 0.5
+      }
+    ],
+    "blender_version": "Blender 4.5.16 LTS",
+    "godot_version": "4.7.2.stable.official.ed1daf0bf",
+    "settings_hash": "3ad92f5fde756ce90e4268249336e027b5403ef1b2f0a3c9500d064c198f4246",
+    "thumbnail": {
+      "project_relative_path": "res://data/thumbnails/asset_bb7c5eeae97464664ed58bba1e754d1e/asset_bb7c5eeae97464664ed58bba1e754d1e_perspective.png",
+      "status": "available",
+      "camera_profile": "four_view_ortho"
+    }
+  },
+  "classification": {
+    "category": "other",
+    "subcategory": "unknown",
+    "confidence": 0.0,
+    "provenance": "unknown",
+    "needs_review": true,
+    "original_category": "unknown",
+    "original_subcategory": "unknown",
+    "migration_version": "2.0",
+    "migration_status": "migrated",
+    "migrated_at": "2026-12-06T17:43:53.588016+00:00",
+    "role": "none",
+    "facade_orientation": "unknown",
+    "tags": [],
+    "evidence": [],
+    "classifier_name": "",
+    "classifier_version": "",
+    "matched_rules": [],
+    "conflicts": []
+  },
+  "review": {
+    "status": "unreviewed"
+  },
+  "annotations": {}
+}

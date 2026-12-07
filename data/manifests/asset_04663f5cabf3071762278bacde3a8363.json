@@ -1,0 +1,284 @@
+{
+  "schema_version": "2.0",
+  "asset_id": "asset_04663f5cabf3071762278bacde3a8363",
+  "source": {
+    "library_id": "glTF (Godot)",
+    "relative_path": "Sidewalk_Planter.gltf",
+    "extension": ".gltf",
+    "sha256": "55bf5b2b916999a08e8f995bdc1c3c51a54dff4b7e1b1d9c3fbe7d5dfc70fbe3",
+    "file_size_bytes": 4215,
+    "imported_resource_path": "res://tests/_godot_import_test/_test_import.gltf"
+  },
+  "analysis": {
+    "status": "succeeded",
+    "analyzer_version": "1.0.0",
+    "coordinate_frame": {
+      "up_axis": "+Y",
+      "forward_axis": "-Z",
+      "unit": "meter",
+      "bounds_reference": "asset_local",
+      "analysis_up_axis": "+Z",
+      "analysis_forward_axis": "-Y",
+      "source_to_analysis_transform": "rotate -90° around X axis (Y→Z, Z→-Y)"
+    },
+    "source_root_transform": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "bounds": {
+      "min": [
+        -0.986548,
+        -0.8827,
+        0.0
+      ],
+      "max": [
+        0.986539,
+        0.8827,
+        0.505736
+      ],
+      "dimensions": [
+        1.973087,
+        1.765399,
+        0.505736
+      ],
+      "reference": "asset_local"
+    },
+    "mesh_count": 1,
+    "node_count": 1,
+    "collision_node_count": 0,
+    "nodes": [
+      {
+        "node_path": "Sidewalk_Planter",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "",
+        "inherit_transform": false,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": false
+        },
+        "mesh_name": "Cube.11762",
+        "vertex_count": 1178,
+        "face_count": 598,
+        "bounds": {
+          "min": [
+            -0.986548,
+            -0.8827,
+            0.0
+          ],
+          "max": [
+            0.986539,
+            0.8827,
+            0.505736
+          ],
+          "dimensions": [
+            1.973087,
+            1.765399,
+            0.505736
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            -4e-06,
+            0.0,
+            0.252868
+          ],
+          "origin_offset_from_center": [
+            4e-06,
+            -0.0,
+            -0.252868
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -0.986548,
+            -0.8827,
+            0.0
+          ],
+          "max": [
+            0.986539,
+            0.8827,
+            0.505736
+          ],
+          "dimensions": [
+            1.973087,
+            1.765399,
+            0.505736
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0,
+          1
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "slot_index": 0,
+        "material_name": "MI_Trim_MetalConcrete",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [
+          {
+            "node_name": "图像纹理",
+            "status": "packed",
+            "image_name": "T_MetalConcrete_BaseColor",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.001",
+            "status": "packed",
+            "image_name": "T_MetalConcrete_ORM",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.002",
+            "status": "packed",
+            "image_name": "T_MetalConcrete_Normal",
+            "filepath": "",
+            "is_packed": true
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "slot_index": 1,
+        "material_name": "MI_Dirt",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [
+          {
+            "node_name": "图像纹理",
+            "status": "packed",
+            "image_name": "T_Dirt_BaseColor",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.001",
+            "status": "packed",
+            "image_name": "T_Dirt_ORM",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.002",
+            "status": "packed",
+            "image_name": "T_Dirt_Normal",
+            "filepath": "",
+            "is_packed": true
+          }
+        ],
+        "warnings": []
+      }
+    ],
+    "warnings": [],
+    "source_materials": [
+      {
+        "name": "MI_Trim_MetalConcrete",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorAlpha": 1.0,
+        "doubleSided": true,
+        "metallicFactor": 1.0,
+        "roughnessFactor": 1.0
+      },
+      {
+        "name": "MI_Dirt",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorAlpha": 1.0,
+        "doubleSided": true,
+        "metallicFactor": 1.0,
+        "roughnessFactor": 1.0
+      }
+    ],
+    "blender_version": "Blender 4.5.16 LTS",
+    "godot_version": "4.7.2.stable.official.ed1daf0bf",
+    "settings_hash": "3ad92f5fde756ce90e4268249336e027b5403ef1b2f0a3c9500d064c198f4246",
+    "thumbnail": {
+      "project_relative_path": "res://data/thumbnails/asset_04663f5cabf3071762278bacde3a8363/asset_04663f5cabf3071762278bacde3a8363_perspective.png",
+      "status": "available",
+      "camera_profile": "four_view_ortho"
+    }
+  },
+  "classification": {
+    "category": "prop",
+    "subcategory": "decoration",
+    "confidence": 1.0,
+    "provenance": "human",
+    "needs_review": false,
+    "original_category": "unknown",
+    "original_subcategory": "unknown",
+    "migration_version": "2.0",
+    "migration_status": "migrated",
+    "migrated_at": "2026-12-06T17:43:53.180234+00:00",
+    "role": "none",
+    "facade_orientation": "unknown",
+    "tags": [
+      "test_tag"
+    ],
+    "evidence": [
+      "Human override: Test override"
+    ],
+    "classifier_name": "human",
+    "classifier_version": "1.0.0",
+    "matched_rules": [],
+    "conflicts": []
+  },
+  "review": {
+    "status": "reviewed",
+    "reviewed_at": "2026-12-07T06:13:54.204198+00:00",
+    "reviewed_by": "human"
+  },
+  "annotations": {}
+}

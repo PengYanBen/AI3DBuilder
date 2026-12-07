@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0",
+  "asset_key": "key_54da1aac1936bc5689f434596693e688",
+  "candidates": [
+    {
+      "candidate_id": "cand_3e210ec5af5d17c2",
+      "asset_key": "key_54da1aac1936bc5689f434596693e688",
+      "asset_id": "asset_fd7b5318b25ca62422b4ca581cb528e7",
+      "source": "human",
+      "category": "architecture",
+      "subcategory": "wall",
+      "role": "structural_wall_segment",
+      "facade_orientation": "north",
+      "confidence": 1.0,
+      "tags": [
+        "brick",
+        "interior"
+      ],
+      "needs_review": false,
+      "evidence": [
+        "Human override: Test override from CLI"
+      ],
+      "matched_rules": [],
+      "conflicts": [],
+      "provider_name": "",
+      "model_name": "",
+      "model_version": "",
+      "classifier_name": "human",
+      "classifier_version": "1.0.0",
+      "taxonomy_version": "1.0",
+      "created_at": "2026-12-07T05:49:09.603791+00:00",
+      "input_fingerprint": "",
+      "metadata": {}
+    }
+  ],
+  "decisions": [
+    {
+      "decision_id": "dec_c3a401809509a9c1",
+      "asset_key": "key_54da1aac1936bc5689f434596693e688",
+      "candidate_id": "cand_3e210ec5af5d17c2",
+      "decision_type": "override",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.784725+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "architecture",
+        "subcategory": "wall",
+        "role": "structural_wall_segment",
+        "tags": [
+          "brick",
+          "interior"
+        ],
+        "facade_orientation": "north",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override from CLI"
+        ],
+        "conflicts": []
+      },
+      "reason": "Test override from CLI",
+      "created_at": "2026-12-07T05:49:09.603791+00:00",
+      "actor_type": "human",
+      "metadata": {}
+    }
+  ],
+  "events": [
+    {
+      "event_id": "evt_a9228514dfcebe8b",
+      "asset_key": "key_54da1aac1936bc5689f434596693e688",
+      "asset_id": "asset_fd7b5318b25ca62422b4ca581cb528e7",
+      "event_type": "candidate_created",
+      "source": "human",
+      "candidate_id": "cand_3e210ec5af5d17c2",
+      "decision_id": "",
+      "previous_classification": null,
+      "resulting_classification": {
+        "category": "architecture",
+        "subcategory": "wall",
+        "role": "structural_wall_segment",
+        "tags": [
+          "brick",
+          "interior"
+        ],
+        "facade_orientation": "north",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override from CLI"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T05:49:09.604405+00:00",
+      "metadata": {
+        "category": "architecture",
+        "subcategory": "wall",
+        "confidence": 1.0,
+        "taxonomy_version": "1.0"
+      },
+      "schema_version": "1.0"
+    },
+    {
+      "event_id": "evt_edf0ca78bf06ffcf",
+      "asset_key": "key_54da1aac1936bc5689f434596693e688",
+      "asset_id": "asset_fd7b5318b25ca62422b4ca581cb528e7",
+      "event_type": "decision_overridden",
+      "source": "human",
+      "candidate_id": "cand_3e210ec5af5d17c2",
+      "decision_id": "dec_c3a401809509a9c1",
+      "previous_classification": {
+        "category": "other",
+        "subcategory": "unknown",
+        "confidence": 0.0,
+        "provenance": "unknown",
+        "needs_review": true,
+        "original_category": "unknown",
+        "original_subcategory": "unknown",
+        "migration_version": "2.0",
+        "migration_status": "migrated",
+        "migrated_at": "2026-12-06T17:43:53.784725+00:00",
+        "role": "none",
+        "facade_orientation": "unknown",
+        "tags": [],
+        "evidence": [],
+        "classifier_name": "",
+        "classifier_version": "",
+        "matched_rules": [],
+        "conflicts": []
+      },
+      "resulting_classification": {
+        "category": "architecture",
+        "subcategory": "wall",
+        "role": "structural_wall_segment",
+        "tags": [
+          "brick",
+          "interior"
+        ],
+        "facade_orientation": "north",
+        "confidence": 1.0,
+        "matched_rules": [],
+        "needs_review": false,
+        "classifier_name": "human",
+        "classifier_version": "1.0.0",
+        "provenance": "human",
+        "evidence": [
+          "Human override: Test override from CLI"
+        ],
+        "conflicts": []
+      },
+      "created_at": "2026-12-07T05:49:09.772941+00:00",
+      "metadata": {
+        "reason": "Test override from CLI",
+        "actor_type": "human"
+      },
+      "schema_version": "1.0"
+    }
+  ]
+}

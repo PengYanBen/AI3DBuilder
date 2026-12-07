@@ -1,0 +1,230 @@
+{
+  "schema_version": "2.0",
+  "asset_id": "asset_7b877b093280a0b3fe06cc0578bdfc3a",
+  "source": {
+    "library_id": "glTF (Godot)",
+    "relative_path": "Brick_CornerColumn_Center_Half.gltf",
+    "extension": ".gltf",
+    "sha256": "1441edef3ce9c9e38e60c03c76de57cb04c31c211f588c65860578236bbe5d78",
+    "file_size_bytes": 2888,
+    "imported_resource_path": "res://tests/_godot_import_test/_test_import.gltf"
+  },
+  "analysis": {
+    "status": "succeeded",
+    "analyzer_version": "1.0.0",
+    "coordinate_frame": {
+      "up_axis": "+Y",
+      "forward_axis": "-Z",
+      "unit": "meter",
+      "bounds_reference": "asset_local",
+      "analysis_up_axis": "+Z",
+      "analysis_forward_axis": "-Y",
+      "source_to_analysis_transform": "rotate -90° around X axis (Y→Z, Z→-Y)"
+    },
+    "source_root_transform": {
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        -0.0,
+        -90.000009
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "bounds": {
+      "min": [
+        -0.17,
+        -0.17,
+        0.0
+      ],
+      "max": [
+        0.97,
+        0.97,
+        1.999471
+      ],
+      "dimensions": [
+        1.14,
+        1.14,
+        1.999471
+      ],
+      "reference": "asset_local"
+    },
+    "mesh_count": 1,
+    "node_count": 1,
+    "collision_node_count": 0,
+    "nodes": [
+      {
+        "node_path": "Brick_CornerColumn_Center_Half",
+        "node_type": "MESH",
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": [
+            0.0,
+            -0.0,
+            -90.000009
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "parent_name": "",
+        "inherit_transform": false,
+        "transform_flags": {
+          "has_non_uniform_scale": false,
+          "has_rotation": true
+        },
+        "mesh_name": "Cube.5044",
+        "vertex_count": 64,
+        "face_count": 32,
+        "bounds": {
+          "min": [
+            -0.97,
+            -0.17,
+            0.0
+          ],
+          "max": [
+            0.17,
+            0.97,
+            1.999471
+          ],
+          "dimensions": [
+            1.14,
+            1.14,
+            1.999471
+          ],
+          "reference": "asset_local"
+        },
+        "pivot_info": {
+          "geometry_center_local": [
+            -0.4,
+            0.4,
+            0.999736
+          ],
+          "origin_offset_from_center": [
+            0.4,
+            -0.4,
+            -0.999736
+          ]
+        },
+        "world_bounds": {
+          "min": [
+            -0.17,
+            -0.17,
+            0.0
+          ],
+          "max": [
+            0.97,
+            0.97,
+            1.999471
+          ],
+          "dimensions": [
+            1.14,
+            1.14,
+            1.999471
+          ],
+          "reference": "asset_local"
+        },
+        "material_indices": [
+          0
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "slot_index": 0,
+        "material_name": "MI_RedBrick_Pale",
+        "material_type": "PrincipledBSDF",
+        "is_transparent": false,
+        "blend_method": "HASHED",
+        "texture_paths": [],
+        "texture_info": [
+          {
+            "node_name": "图像纹理",
+            "status": "packed",
+            "image_name": "T_RedBrick_BaseColor",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.001",
+            "status": "packed",
+            "image_name": "T_RedBrick_ORM",
+            "filepath": "",
+            "is_packed": true
+          },
+          {
+            "node_name": "图像纹理.002",
+            "status": "packed",
+            "image_name": "T_RedBrick_Normal",
+            "filepath": "",
+            "is_packed": true
+          }
+        ],
+        "warnings": []
+      }
+    ],
+    "warnings": [],
+    "source_materials": [
+      {
+        "name": "MI_RedBrick_Pale",
+        "alphaMode": "OPAQUE",
+        "alphaCutoff": 0.5,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorAlpha": 1.0,
+        "doubleSided": true,
+        "metallicFactor": 1.0,
+        "roughnessFactor": 1.0
+      }
+    ],
+    "blender_version": "Blender 4.5.16 LTS",
+    "godot_version": "4.7.2.stable.official.ed1daf0bf",
+    "settings_hash": "3ad92f5fde756ce90e4268249336e027b5403ef1b2f0a3c9500d064c198f4246",
+    "thumbnail": {
+      "project_relative_path": "res://data/thumbnails/asset_7b877b093280a0b3fe06cc0578bdfc3a/asset_7b877b093280a0b3fe06cc0578bdfc3a_perspective.png",
+      "status": "available",
+      "camera_profile": "four_view_ortho"
+    }
+  },
+  "classification": {
+    "category": "other",
+    "subcategory": "unknown",
+    "confidence": 0.0,
+    "provenance": "unknown",
+    "needs_review": true,
+    "original_category": "unknown",
+    "original_subcategory": "unknown",
+    "migration_version": "2.0",
+    "migration_status": "migrated",
+    "migrated_at": "2026-12-06T17:43:53.389849+00:00",
+    "role": "none",
+    "facade_orientation": "unknown",
+    "tags": [],
+    "evidence": [],
+    "classifier_name": "",
+    "classifier_version": "",
+    "matched_rules": [],
+    "conflicts": []
+  },
+  "review": {
+    "status": "unreviewed"
+  },
+  "annotations": {}
+}

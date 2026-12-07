@@ -1,0 +1,672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/asset_manifest_v1.json",
+  "title": "AI 3D Environment Builder Asset Manifest V1",
+  "description": "Versioned record for one analyzed source asset. Replace the example.invalid schema ID with the project's published schema URI if one is later established.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "source",
+    "analysis",
+    "classification",
+    "review"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+    },
+    "display_name": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "library_id",
+        "relative_path",
+        "extension",
+        "sha256"
+      ],
+      "properties": {
+        "library_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Normalized path relative to configured source root; must not be absolute or escape the root."
+        },
+        "extension": {
+          "type": "string",
+          "enum": [
+            ".glb",
+            ".gltf",
+            ".fbx",
+            ".obj"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "file_size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "imported_resource_path": {
+          "type": "string",
+          "description": "Project-relative res:// path, if import succeeded."
+        },
+        "license_metadata_path": {
+          "type": "string"
+        },
+        "source_pack": {
+          "type": "string",
+          "maxLength": 256
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "analyzer_version",
+        "coordinate_frame",
+        "source_root_transform",
+        "bounds"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "succeeded",
+            "failed",
+            "partial"
+          ]
+        },
+        "analyzer_version": {
+          "type": "string"
+        },
+        "godot_version": {
+          "type": "string"
+        },
+        "importer_version": {
+          "type": "string"
+        },
+        "analyzed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coordinate_frame": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "up_axis",
+            "forward_axis",
+            "unit"
+          ],
+          "properties": {
+            "up_axis": {
+              "type": "string",
+              "enum": [
+                "+Y",
+                "+Z",
+                "-Y",
+                "-Z"
+              ],
+              "description": "Up axis of the SOURCE file (not the analysis tool's internal frame)."
+            },
+            "forward_axis": {
+              "type": "string",
+              "description": "Forward axis of the SOURCE file."
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "meter",
+                "centimeter",
+                "millimeter",
+                "unknown"
+              ]
+            },
+            "bounds_reference": {
+              "type": "string",
+              "enum": [
+                "asset_local",
+                "source_root_local"
+              ]
+            },
+            "analysis_up_axis": {
+              "type": "string",
+              "enum": [
+                "+Y",
+                "+Z",
+                "-Y",
+                "-Z"
+              ],
+              "description": "Up axis of the analysis tool's internal coordinate frame. All numeric values (bounds, transforms) are measured in this frame."
+            },
+            "analysis_forward_axis": {
+              "type": "string",
+              "description": "Forward axis of the analysis tool's internal coordinate frame."
+            },
+            "source_to_analysis_transform": {
+              "type": "string",
+              "description": "Human-readable description of the coordinate transform from source to analysis frame, e.g. 'rotate -90° around X axis'."
+            }
+          }
+        },
+        "source_root_transform": {
+          "$ref": "#/$defs/transform3d"
+        },
+        "approved_normalization_transform": {
+          "$ref": "#/$defs/transform3d"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds3d"
+        },
+        "mesh_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "collision_node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node_summary"
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/material_summary"
+          }
+        },
+        "thumbnail": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project_relative_path": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "available",
+                "unavailable",
+                "failed"
+              ]
+            },
+            "camera_profile": {
+              "type": "string"
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "subcategory",
+        "confidence",
+        "provenance",
+        "needs_review"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "building_part",
+            "building",
+            "road",
+            "sidewalk",
+            "vehicle",
+            "vegetation",
+            "street_furniture",
+            "signage",
+            "lighting",
+            "interior",
+            "terrain",
+            "other",
+            "unknown"
+          ]
+        },
+        "subcategory": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "provenance": {
+          "type": "string",
+          "enum": [
+            "rules",
+            "ai",
+            "hybrid",
+            "human",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "needs_review": {
+          "type": "boolean"
+        },
+        "facade_forward_local": {
+          "$ref": "#/$defs/vector3"
+        },
+        "assembly_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connector"
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "unreviewed",
+            "needs_review",
+            "approved",
+            "rejected"
+          ]
+        },
+        "reviewed_by": {
+          "type": "string"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "annotations": {
+      "type": "object",
+      "description": "Human-maintained annotations. Keep separate from extracted geometry facts.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "vector3": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "transform3d": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "position",
+        "rotation_deg",
+        "scale"
+      ],
+      "properties": {
+        "position": {
+          "$ref": "#/$defs/vector3"
+        },
+        "rotation_deg": {
+          "$ref": "#/$defs/vector3"
+        },
+        "scale": {
+          "$ref": "#/$defs/positive_vector3"
+        }
+      }
+    },
+    "bounds3d": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max",
+        "dimensions"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/vector3"
+        },
+        "max": {
+          "$ref": "#/$defs/vector3"
+        },
+        "dimensions": {
+          "$ref": "#/$defs/vector3"
+        },
+        "reference": {
+          "type": "string",
+          "enum": [
+            "asset_local",
+            "source_root_local"
+          ]
+        }
+      }
+    },
+    "node_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_path",
+        "node_type"
+      ],
+      "properties": {
+        "node_path": {
+          "type": "string"
+        },
+        "node_type": {
+          "type": "string"
+        },
+        "mesh_name": {
+          "type": "string"
+        },
+        "transform": {
+          "$ref": "#/$defs/transform3d"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds3d"
+        },
+        "world_bounds": {
+          "$ref": "#/$defs/bounds3d",
+          "description": "World-space bounds of this node, accounting for all parent transforms."
+        },
+        "pivot_info": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Source origin / pivot candidate information.",
+          "properties": {
+            "geometry_center_local": {
+              "$ref": "#/$defs/vector3",
+              "description": "Center of geometry in local mesh space."
+            },
+            "origin_offset_from_center": {
+              "$ref": "#/$defs/vector3",
+              "description": "Offset of object origin from geometry center in local space."
+            }
+          }
+        },
+        "parent_name": {
+          "type": "string",
+          "description": "Name of parent node, or empty string if root."
+        },
+        "inherit_transform": {
+          "type": "boolean",
+          "description": "Whether this node inherits parent transform (Blender parent_influence)."
+        },
+        "transform_flags": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Flags indicating special transform conditions.",
+          "properties": {
+            "has_non_uniform_scale": {
+              "type": "boolean"
+            },
+            "has_rotation": {
+              "type": "boolean"
+            }
+          }
+        },
+        "material_indices": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "material_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slot_index",
+        "material_name"
+      ],
+      "properties": {
+        "slot_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "material_name": {
+          "type": "string"
+        },
+        "resource_path": {
+          "type": "string"
+        },
+        "material_type": {
+          "type": "string"
+        },
+        "is_transparent": {
+          "type": "boolean",
+          "description": "Whether this material has transparency (alpha < 1.0 or non-opaque blend method)."
+        },
+        "blend_method": {
+          "type": "string",
+          "description": "Blender blend method, e.g. OPAQUE, BLEND, CLIP."
+        },
+        "texture_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "texture_info": {
+          "type": "array",
+          "description": "Detailed texture reference information including status.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "node_name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "packed",
+                  "missing_image",
+                  "invalid_path"
+                ]
+              },
+              "image_name": {
+                "type": "string"
+              },
+              "filepath": {
+                "type": "string"
+              },
+              "is_packed": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "connector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "connector_id",
+        "type",
+        "local_position",
+        "local_rotation_deg",
+        "provenance",
+        "confidence",
+        "review_status"
+      ],
+      "properties": {
+        "connector_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "wall_edge",
+            "wall_top",
+            "wall_bottom",
+            "door_opening",
+            "window_opening",
+            "floor_edge",
+            "roof_edge",
+            "road_edge",
+            "generic_attach"
+          ]
+        },
+        "local_position": {
+          "$ref": "#/$defs/vector3"
+        },
+        "local_rotation_deg": {
+          "$ref": "#/$defs/vector3"
+        },
+        "compatibility_tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "width_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "height_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depth_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "provenance": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "rule_generated",
+            "ai_suggested"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "unreviewed",
+            "needs_review",
+            "approved",
+            "rejected"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "positive_vector3": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

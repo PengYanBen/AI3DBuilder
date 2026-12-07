@@ -1,0 +1,138 @@
+{
+  "migration_version": "1.0",
+  "category_mappings": [
+    {
+      "old_value": "unknown",
+      "new_value": "other",
+      "strategy": "automatic",
+      "reason": "Legacy 'unknown' category maps to taxonomy v1.0 'other' category."
+    },
+    {
+      "old_value": "building_part",
+      "new_value": "architecture",
+      "strategy": "automatic",
+      "reason": "Legacy 'building_part' maps to 'architecture' category in v1.0."
+    },
+    {
+      "old_value": "building",
+      "new_value": "architecture",
+      "strategy": "automatic",
+      "reason": "Legacy 'building' maps to 'architecture' category, subcategory 'building' in v1.0."
+    },
+    {
+      "old_value": "road",
+      "new_value": "environment",
+      "strategy": "automatic",
+      "reason": "Legacy 'road' maps to 'environment' category, subcategory 'road' in v1.0."
+    },
+    {
+      "old_value": "sidewalk",
+      "new_value": "environment",
+      "strategy": "manual_review",
+      "reason": "Legacy 'sidewalk' has no direct v1.0 subcategory. Requires human judgment."
+    },
+    {
+      "old_value": "vehicle",
+      "new_value": "vehicle",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    },
+    {
+      "old_value": "vegetation",
+      "new_value": "nature",
+      "strategy": "automatic",
+      "reason": "Legacy 'vegetation' maps to v1.0 'nature' category."
+    },
+    {
+      "old_value": "street_furniture",
+      "new_value": "prop",
+      "strategy": "automatic",
+      "reason": "Legacy 'street_furniture' maps to v1.0 'prop' category."
+    },
+    {
+      "old_value": "signage",
+      "new_value": "prop",
+      "strategy": "manual_review",
+      "reason": "Legacy 'signage' maps to v1.0 'prop' category. Subcategory needs manual review."
+    },
+    {
+      "old_value": "lighting",
+      "new_value": "prop",
+      "strategy": "manual_review",
+      "reason": "Legacy 'lighting' maps to v1.0 'prop' category. Subcategory needs manual review."
+    },
+    {
+      "old_value": "interior",
+      "new_value": "architecture",
+      "strategy": "manual_review",
+      "reason": "Legacy 'interior' maps to v1.0 'architecture' category. Needs manual review."
+    },
+    {
+      "old_value": "terrain",
+      "new_value": "nature",
+      "strategy": "automatic",
+      "reason": "Legacy 'terrain' maps to v1.0 'nature' category, subcategory 'terrain'."
+    },
+    {
+      "old_value": "other",
+      "new_value": "other",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    }
+  ],
+  "subcategory_mappings": [
+    {
+      "old_category": "unknown",
+      "old_value": "unknown",
+      "new_category": "other",
+      "new_value": "unknown",
+      "strategy": "automatic",
+      "reason": "Legacy 'unknown.unknown' maps to v1.0 'other.unknown'."
+    },
+    {
+      "old_category": "building_part",
+      "old_value": "unknown",
+      "new_category": "architecture",
+      "new_value": "unknown",
+      "strategy": "manual_review",
+      "reason": "Needs human review to determine specific architecture subcategory."
+    }
+  ],
+  "provenance_mappings": [
+    {
+      "old_value": "unknown",
+      "new_value": "unknown",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    },
+    {
+      "old_value": "rules",
+      "new_value": "rules",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    },
+    {
+      "old_value": "ai",
+      "new_value": "ai",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    },
+    {
+      "old_value": "hybrid",
+      "new_value": "hybrid",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    },
+    {
+      "old_value": "human",
+      "new_value": "human",
+      "strategy": "automatic",
+      "reason": "Direct mapping."
+    }
+  ],
+  "default_strategy": {
+    "unmapped_category": "other",
+    "unmapped_subcategory": "unknown",
+    "unmapped_provenance": "unknown"
+  }
+}

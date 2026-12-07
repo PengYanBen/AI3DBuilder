@@ -1,0 +1,25 @@
+{
+  "source_roots": [],
+  "output_root": "res://data/",
+  "supported_extensions": [".glb", ".gltf"],
+  "unit_scale": 1.0,
+  "coordinate_profile": "godot_y_up_meters",
+  "classification_thresholds": {
+    "auto_approve": 0.85,
+    "draft_eligible": 0.60
+  },
+  "connector_tolerances": {
+    "position_m": 0.02,
+    "angle_deg": 2.0
+  },
+  "max_recipe_modules": 300,
+  "preview_settings": {
+    "camera_profile": "building_three_quarter",
+    "resolution": [1024, 768]
+  },
+  "ai_provider": {
+    "enabled": false,
+    "provider": null,
+    "api_key_env": "NVIDIA_API_KEY"
+  }
+}
