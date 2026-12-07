@@ -1,0 +1,119 @@
+"""
+Recovery Pending — 恢复标记文件读写模块。
+
+当 Manifest 恢复失败时（ManifestRecoveryError），创建恢复标记文件记录
+操作未完成的信息，以便后续 Reconcile 或实例重建后识别和处理。
+
+恢复标记文件路径：{data_dir}/tmp/classification_recovery/{asset_key}.json
+"""
+
+import json
+import os
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+
+
+def _get_recovery_dir(data_dir: str) -> str:
+    """获取恢复标记文件目录"""
+    return os.path.join(data_dir, "tmp", "classification_recovery")
+
+
+def create_recovery_pending(
+    data_dir: str,
+    asset_key: str,
+    asset_id: str,
+    manifest_path: str,
+    old_classification: Dict,
+    new_classification: Dict,
+    error: Exception,
+) -> str:
+    """
+    创建恢复标记文件。
+
+    当 ManifestRecoveryError 发生时调用，记录操作未完成的信息。
+
+    Returns:
+        恢复标记文件路径
+    """
+    recovery_dir = _get_recovery_dir(data_dir)
+    os.makedirs(recovery_dir, exist_ok=True)
+    recovery_file = os.path.join(recovery_dir, f"{asset_key}.json")
+
+    recovery_info = {
+        "asset_key": asset_key,
+        "asset_id": asset_id,
+        "manifest_path": manifest_path,
+        "old_classification": old_classification,
+        "new_classification": new_classification,
+        "error": str(error),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    with open(recovery_file, "w", encoding="utf-8") as f:
+        json.dump(recovery_info, f, indent=2, ensure_ascii=False)
+
+    return recovery_file
+
+
+def get_recovery_pending(data_dir: str, asset_key: str) -> Optional[Dict]:
+    """
+    读取恢复标记文件。
+
+    Returns:
+        恢复信息字典，如果不存在则返回 None
+    """
+    recovery_dir = _get_recovery_dir(data_dir)
+    recovery_file = os.path.join(recovery_dir, f"{asset_key}.json")
+
+    if not os.path.isfile(recovery_file):
+        return None
+
+    try:
+        with open(recovery_file, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return None
+
+
+def delete_recovery_pending(data_dir: str, asset_key: str) -> bool:
+    """
+    删除恢复标记文件（恢复完成后调用）。
+
+    Returns:
+        True 如果文件已删除，False 如果文件不存在
+    """
+    recovery_dir = _get_recovery_dir(data_dir)
+    recovery_file = os.path.join(recovery_dir, f"{asset_key}.json")
+
+    if os.path.isfile(recovery_file):
+        os.remove(recovery_file)
+        return True
+    return False
+
+
+def get_all_recovery_pending(data_dir: str) -> List[Dict]:
+    """
+    获取所有恢复标记文件。
+
+    用于 Reconcile 批量处理和实例重建后扫描。
+
+    Returns:
+        恢复信息字典列表
+    """
+    recovery_dir = _get_recovery_dir(data_dir)
+
+    if not os.path.isdir(recovery_dir):
+        return []
+
+    result = []
+    for filename in os.listdir(recovery_dir):
+        if not filename.endswith(".json"):
+            continue
+        path = os.path.join(recovery_dir, filename)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                result.append(json.load(f))
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    return result

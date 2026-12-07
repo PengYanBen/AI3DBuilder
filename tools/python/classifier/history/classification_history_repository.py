@@ -733,4 +733,49 @@ class ClassificationHistoryRepository:
             json_asset_keys, json_candidate_ids, json_decision_ids, json_event_ids
         )
 
-        return {"synced": synced, "deleted": deleted, "failed": failed}
+        # 恢复标记文件处理：同步 SQLite assets 表
+        recovered = 0
+        if self.db_path:
+            data_dir = os.path.dirname(self.history_dir)
+            try:
+                from recovery_pending import get_all_recovery_pending, delete_recovery_pending
+                from database import DatabaseConnection
+                from manifest_writer import load_manifest
+                recovery_list = get_all_recovery_pending(data_dir)
+                for recovery_info in recovery_list:
+                    manifest_path = recovery_info.get("manifest_path", "")
+                    if os.path.isfile(manifest_path):
+                        try:
+                            from manifest_writer import load_manifest
+                            record = load_manifest(manifest_path)
+                            if record:
+                                classification = record.get("classification", {})
+                                conn_manager = DatabaseConnection(self.db_path)
+                                with conn_manager as conn:
+                                    conn.execute(
+                                        "UPDATE assets SET "
+                                        "category = ?, subcategory = ?, "
+                                        "role = ?, facade_orientation = ?, "
+                                        "confidence = ?, needs_review = ? "
+                                        "WHERE asset_id = ?",
+                                        (
+                                            classification.get("category", "other"),
+                                            classification.get("subcategory", "unknown"),
+                                            classification.get("role", "none"),
+                                            classification.get("facade_orientation", "unknown"),
+                                            classification.get("confidence", 0.0),
+                                            1 if classification.get("needs_review", True) else 0,
+                                            record["asset_id"],
+                                        ),
+                                    )
+                                recovered += 1
+                        except Exception:
+                            pass
+                    # 删除恢复标记文件（无论恢复是否成功）
+                    asset_key = recovery_info.get("asset_key", "")
+                    if asset_key:
+                        delete_recovery_pending(data_dir, asset_key)
+            except Exception:
+                pass
+
+        return {"synced": synced, "deleted": deleted, "failed": failed, "recovered": recovered}

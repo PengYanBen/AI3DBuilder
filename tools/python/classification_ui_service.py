@@ -52,7 +52,7 @@ class ClassificationUIService:
             ClassificationSource,
             DecisionType,
         )
-        from manifest_repository import ManifestRepository
+        from manifest_repository import ManifestRepository, ManifestRecoveryError
         from database import generate_asset_key
 
         self.taxonomy = ClassificationTaxonomy(
@@ -274,7 +274,13 @@ class ClassificationUIService:
                 "metadata": e.metadata,
             })
 
-        return {
+        # 检查恢复标记文件（ManifestRecoveryError 后的未完成操作）
+        from recovery_pending import get_recovery_pending
+        recovery_info = get_recovery_pending(
+            os.path.join(self.project_root, "data"), asset_key
+        )
+
+        result = {
             "asset_id": asset_id,
             "current": self._add_version(current, version)
                        if current else None,
@@ -282,6 +288,17 @@ class ClassificationUIService:
             "decisions": decision_list,
             "events": event_list,
         }
+
+        if recovery_info:
+            result["recovery_pending"] = True
+            result["recovery_info"] = {
+                "old_classification": recovery_info.get("old_classification"),
+                "new_classification": recovery_info.get("new_classification"),
+                "error": recovery_info.get("error"),
+                "created_at": recovery_info.get("created_at"),
+            }
+
+        return result
 
     def _get_taxonomy(self, params: dict) -> dict:
         """获取分类体系定义"""
@@ -493,8 +510,28 @@ class ClassificationUIService:
                 update_result = self.manifest_repo.crud.update(
                     asset_id, manifest_updates
                 )
-            except Exception:
-                # 回滚 Decision 和 Candidate
+            except Exception as exc:
+                # 检查是否是 ManifestRecoveryError（Manifest 恢复失败）
+                from manifest_repository import ManifestRecoveryError
+                if isinstance(exc, ManifestRecoveryError):
+                    # Manifest 恢复失败：Manifest 已是新值，SQLite assets 未同步
+                    # 不回滚 History（保留 Decision + Candidate），创建恢复标记文件
+                    # 后续可通过 Reconcile 恢复 SQLite assets 表
+                    from recovery_pending import create_recovery_pending
+                    manifest_path = os.path.join(
+                        self.manifest_repo.crud.manifest_dir, f"{asset_id}.json"
+                    )
+                    create_recovery_pending(
+                        os.path.join(self.project_root, "data"),
+                        asset_key,
+                        asset_id,
+                        manifest_path,
+                        previous_classification,
+                        new_classification,
+                        exc,
+                    )
+                    raise
+                # 其他异常：回滚 Decision 和 Candidate
                 self._rollback_decision(asset_key, decision.decision_id)
                 self._rollback_candidate(asset_key, candidate.candidate_id)
                 raise
