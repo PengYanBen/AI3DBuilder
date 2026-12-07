@@ -490,12 +490,24 @@ class ClassificationUIService:
             }
 
             try:
-                self.manifest_repo.crud.update(asset_id, manifest_updates)
+                update_result = self.manifest_repo.crud.update(
+                    asset_id, manifest_updates
+                )
             except Exception:
                 # 回滚 Decision 和 Candidate
                 self._rollback_decision(asset_key, decision.decision_id)
                 self._rollback_candidate(asset_key, candidate.candidate_id)
                 raise
+
+            # 检查 update() 是否返回 None（Manifest 不存在）
+            if update_result is None:
+                # Manifest 不存在，视为操作失败，回滚 History
+                self._rollback_decision(asset_key, decision.decision_id)
+                self._rollback_candidate(asset_key, candidate.candidate_id)
+                raise ValueError(
+                    f"Manifest not found for asset_id={asset_id}, "
+                    f"override cannot be applied"
+                )
 
             # 14. 返回新的当前分类（含 version）
             current_with_version = self._add_version(new_classification, now)

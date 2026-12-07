@@ -166,9 +166,8 @@ def test_candidate_event_partial_failure_no_residue():
     """
     测试3：Candidate INSERT 成功但 Event INSERT 失败 → SQLite 无残留
 
-    故障注入：替换 _upsert_candidate_and_event_to_db，使其在执行
-    candidate INSERT 后、event INSERT 前抛出异常。
-    由于在同一事务中，candidate INSERT 也会被回滚。
+    使用 SQLite trigger 让 Event INSERT 失败，不替换生产事务方法。
+    Candidate + Event 在同一事务中，trigger 触发后整个事务回滚。
     """
     tmp_dir, history_dir, db_path = setup_test_env()
     try:
@@ -177,40 +176,17 @@ def test_candidate_event_partial_failure_no_residue():
 
         c = _make_candidate(asset_key, "id_3")
 
-        # 故障注入：替换事务性方法，模拟 Event INSERT 失败
-        original_method = repo._upsert_candidate_and_event_to_db
-
-        def failing_method(candidate, event):
-            # 先执行原始方法中的 candidate INSERT 部分
-            from database import DatabaseConnection
-            conn_manager = DatabaseConnection(repo.db_path)
-            with conn_manager as conn:
-                conn.execute("""
-                    INSERT OR REPLACE INTO classification_candidates
-                        (candidate_id, asset_key, asset_id, source,
-                         category, subcategory, role, confidence,
-                         needs_review, created_at, classifier_name,
-                         classifier_version, taxonomy_version)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    candidate.candidate_id,
-                    candidate.asset_key,
-                    candidate.asset_id,
-                    candidate.source.value,
-                    candidate.category,
-                    candidate.subcategory,
-                    candidate.role,
-                    candidate.confidence,
-                    1 if candidate.needs_review else 0,
-                    candidate.created_at,
-                    candidate.classifier_name,
-                    candidate.classifier_version,
-                    candidate.taxonomy_version,
-                ))
-                # 模拟 Event INSERT 失败
-                raise sqlite3.OperationalError("Simulated event INSERT failure")
-
-        repo._upsert_candidate_and_event_to_db = failing_method
+        # 创建 SQLite trigger：让 classification_events 的 INSERT 失败
+        conn = sqlite3.connect(db_path)
+        conn.execute("""
+            CREATE TRIGGER fail_event_insert
+            BEFORE INSERT ON classification_events
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated event INSERT failure');
+            END;
+        """)
+        conn.commit()
+        conn.close()
 
         # 执行 add_candidate，应抛出 ClassificationHistoryError
         exception_raised = False
@@ -220,9 +196,6 @@ def test_candidate_event_partial_failure_no_residue():
             exception_raised = True
 
         assert exception_raised, "Event INSERT 失败时应抛出 ClassificationHistoryError"
-
-        # 恢复原始方法
-        repo._upsert_candidate_and_event_to_db = original_method
 
         # 验证 SQLite 中没有 candidate 残留（事务回滚）
         cand_rows = query_sqlite(
@@ -252,7 +225,7 @@ def test_candidate_event_partial_failure_no_residue():
         assert c.candidate_id not in json_evt_ids, \
             "JSON 中不应有回滚后的 event"
 
-        print("✅ 测试3通过：Candidate INSERT 成功 Event INSERT 失败 → SQLite 无残留")
+        print("✅ 测试3通过：SQLite trigger 让 Event INSERT 失败 → 事务回滚")
     finally:
         cleanup_test_env(tmp_dir)
 
@@ -261,8 +234,8 @@ def test_decision_event_partial_failure_no_residue():
     """
     测试4：Decision INSERT 成功但 Event INSERT 失败 → SQLite 无残留
 
-    故障注入：替换 _upsert_decision_and_event_to_db，使其在执行
-    decision INSERT 后、event INSERT 前抛出异常。
+    使用 SQLite trigger 让 Event INSERT 失败，不替换生产事务方法。
+    Decision + Event 在同一事务中，trigger 触发后整个事务回滚。
     """
     tmp_dir, history_dir, db_path = setup_test_env()
     try:
@@ -275,31 +248,17 @@ def test_decision_event_partial_failure_no_residue():
 
         d = _make_decision(asset_key, c.candidate_id)
 
-        # 故障注入：替换事务性方法
-        original_method = repo._upsert_decision_and_event_to_db
-
-        def failing_method(decision, event):
-            from database import DatabaseConnection
-            conn_manager = DatabaseConnection(repo.db_path)
-            with conn_manager as conn:
-                conn.execute("""
-                    INSERT OR REPLACE INTO classification_decisions
-                        (decision_id, asset_key, candidate_id,
-                         decision_type, actor_type, reason, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    decision.decision_id,
-                    decision.asset_key,
-                    decision.candidate_id,
-                    decision.decision_type.value,
-                    decision.actor_type,
-                    decision.reason,
-                    decision.created_at,
-                ))
-                # 模拟 Event INSERT 失败
-                raise sqlite3.OperationalError("Simulated event INSERT failure")
-
-        repo._upsert_decision_and_event_to_db = failing_method
+        # 创建 SQLite trigger：让 classification_events 的 INSERT 失败
+        conn = sqlite3.connect(db_path)
+        conn.execute("""
+            CREATE TRIGGER fail_event_insert
+            BEFORE INSERT ON classification_events
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated event INSERT failure');
+            END;
+        """)
+        conn.commit()
+        conn.close()
 
         exception_raised = False
         try:
@@ -308,9 +267,6 @@ def test_decision_event_partial_failure_no_residue():
             exception_raised = True
 
         assert exception_raised, "Event INSERT 失败时应抛出 ClassificationHistoryError"
-
-        # 恢复原始方法
-        repo._upsert_decision_and_event_to_db = original_method
 
         # 验证 SQLite 中没有 decision 残留（事务回滚）
         dec_rows = query_sqlite(
@@ -341,7 +297,7 @@ def test_decision_event_partial_failure_no_residue():
         assert c.candidate_id in json_cand_ids, \
             "JSON 中应保留 candidate（只回滚 decision）"
 
-        print("✅ 测试4通过：Decision INSERT 成功 Event INSERT 失败 → SQLite 无残留")
+        print("✅ 测试4通过：SQLite trigger 让 Event INSERT 失败 → 事务回滚")
     finally:
         cleanup_test_env(tmp_dir)
 
@@ -513,6 +469,147 @@ def test_sqlite_failure_all_three_tables_consistent():
         cleanup_test_env(tmp_dir)
 
 
+def test_candidate_commit_failure_state():
+    """
+    测试8：注入 commit 失败，验证 Candidate 写入后 SQLite 和 JSON 状态
+
+    使用 monkey-patch DatabaseConnection.__exit__ 让 commit 失败。
+    验证：commit 失败后 SQLite 中无残留，JSON 已回滚。
+    """
+    tmp_dir, history_dir, db_path = setup_test_env()
+    try:
+        repo = ClassificationHistoryRepository(history_dir, db_path)
+        asset_key = "test_key_8"
+
+        c = _make_candidate(asset_key, "id_8")
+
+        # 故障注入：让 DatabaseConnection.__exit__ 在 commit 时失败
+        from database import DatabaseConnection
+        original_exit = DatabaseConnection.__exit__
+
+        def failing_commit_exit(self, exc_type, exc_val, exc_tb):
+            if exc_type is None:
+                # 模拟 commit 失败：rollback 而不是 commit
+                self._conn.rollback()
+                self._conn.close()
+                self._conn = None
+                raise sqlite3.OperationalError("Simulated commit failure")
+            # 对于异常情况，使用原始行为
+            if self._conn is not None:
+                self._conn.rollback()
+                self._conn.close()
+                self._conn = None
+
+        DatabaseConnection.__exit__ = failing_commit_exit
+
+        exception_raised = False
+        try:
+            repo.add_candidate(c)
+        except ClassificationHistoryError:
+            exception_raised = True
+
+        # 恢复原始方法
+        DatabaseConnection.__exit__ = original_exit
+
+        assert exception_raised, "commit 失败时应抛出 ClassificationHistoryError"
+
+        # 验证 SQLite 中没有 candidate 残留
+        cand_rows = query_sqlite(
+            db_path,
+            "SELECT candidate_id FROM classification_candidates WHERE asset_key = ?",
+            (asset_key,),
+        )
+        assert len(cand_rows) == 0, \
+            f"commit 失败后 SQLite 中不应有 candidate 残留，实际 {len(cand_rows)}"
+
+        # 验证 SQLite 中没有 event 残留
+        evt_rows = query_sqlite(
+            db_path,
+            "SELECT event_id FROM classification_events WHERE asset_key = ?",
+            (asset_key,),
+        )
+        assert len(evt_rows) == 0, \
+            f"commit 失败后 SQLite 中不应有 event 残留，实际 {len(evt_rows)}"
+
+        # 验证 JSON 中也没有 candidate（JSON 回滚）
+        history = repo._load_history(asset_key)
+        json_cand_ids = [c["candidate_id"] for c in history.get("candidates", [])]
+        assert c.candidate_id not in json_cand_ids, \
+            "commit 失败后 JSON 中不应有 candidate"
+
+        print("✅ 测试8通过：commit 失败后 SQLite 和 JSON 一致")
+    finally:
+            cleanup_test_env(tmp_dir)
+
+
+def test_decision_commit_failure_state():
+    """
+    测试9：注入 commit 失败，验证 Decision 写入后 SQLite 和 JSON 状态
+    """
+    tmp_dir, history_dir, db_path = setup_test_env()
+    try:
+        repo = ClassificationHistoryRepository(history_dir, db_path)
+        asset_key = "test_key_9"
+
+        # 先正常添加 candidate
+        c = _make_candidate(asset_key, "id_9")
+        repo.add_candidate(c)
+
+        d = _make_decision(asset_key, c.candidate_id)
+
+        # 故障注入：让 commit 失败
+        from database import DatabaseConnection
+        original_exit = DatabaseConnection.__exit__
+
+        def failing_commit_exit(self, exc_type, exc_val, exc_tb):
+            if exc_type is None:
+                self._conn.rollback()
+                self._conn.close()
+                self._conn = None
+                raise sqlite3.OperationalError("Simulated commit failure")
+            if self._conn is not None:
+                self._conn.rollback()
+                self._conn.close()
+                self._conn = None
+
+        DatabaseConnection.__exit__ = failing_commit_exit
+
+        exception_raised = False
+        try:
+            repo.add_decision(d, source=ClassificationSource.HUMAN, asset_id="id_9")
+        except ClassificationHistoryError:
+            exception_raised = True
+
+        # 恢复原始方法
+        DatabaseConnection.__exit__ = original_exit
+
+        assert exception_raised, "commit 失败时应抛出 ClassificationHistoryError"
+
+        # 验证 SQLite 中没有 decision 残留
+        dec_rows = query_sqlite(
+            db_path,
+            "SELECT decision_id FROM classification_decisions WHERE asset_key = ?",
+            (asset_key,),
+        )
+        assert len(dec_rows) == 0, \
+            f"commit 失败后 SQLite 中不应有 decision 残留，实际 {len(dec_rows)}"
+
+        # 验证 JSON 中没有 decision（JSON 回滚）
+        history = repo._load_history(asset_key)
+        json_dec_ids = [d["decision_id"] for d in history.get("decisions", [])]
+        assert d.decision_id not in json_dec_ids, \
+            "commit 失败后 JSON 中不应有 decision"
+
+        # candidate 应仍然存在
+        json_cand_ids = [c["candidate_id"] for c in history.get("candidates", [])]
+        assert c.candidate_id in json_cand_ids, \
+            "commit 失败后 JSON 中应保留 candidate"
+
+        print("✅ 测试9通过：commit 失败后 Decision SQLite 和 JSON 一致")
+    finally:
+        cleanup_test_env(tmp_dir)
+
+
 if __name__ == "__main__":
     tests = [
         test_candidate_and_event_atomic_success,
@@ -522,6 +619,8 @@ if __name__ == "__main__":
         test_json_rollback_failure_raises_recovery_error,
         test_decision_json_rollback_failure_raises_recovery_error,
         test_sqlite_failure_all_three_tables_consistent,
+        test_candidate_commit_failure_state,
+        test_decision_commit_failure_state,
     ]
 
     passed = 0

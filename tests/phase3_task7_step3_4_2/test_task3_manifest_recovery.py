@@ -305,16 +305,54 @@ def test_update_returns_none_for_missing_asset():
 
 def test_sqlite_failure_no_old_record_raises_original():
     """
-    测试5：SQLite 失败但没有旧记录（old_record is None）时，
-    直接抛出原始 SQLite 异常（不尝试恢复）。
+    测试5：SQLite 失败且 old_record 为 None 时，直接抛出原始异常（不尝试恢复）。
+
+    场景：read() 返回 record（模拟 SQLite 中有索引），但 manifest 文件不存在
+    （old_record 为 None）。SQLite 失败时无需恢复 Manifest，直接抛出原始异常。
     """
     tmp_dir, manifest_dir, db_path = setup_test_env()
     try:
         repo = AssetRepository(manifest_dir, db_path)
 
-        # 创建 manifest 文件但模拟 old_record 为 None 的场景
-        # 这发生在 manifest 文件刚被删除的情况
-        record, manifest_path = create_test_manifest(manifest_dir)
+        # 不创建 manifest 文件，但 monkey-patch read() 返回 record
+        # 模拟 SQLite 索引存在但 manifest JSON 文件不存在的场景
+        mock_record = {
+            "schema_version": "2.0",
+            "asset_id": "ghost_asset",
+            "source": {
+                "library_id": "test_lib",
+                "relative_path": "models/ghost.fbx",
+                "extension": ".fbx",
+                "sha256": "b" * 64,
+                "file_size_bytes": 512,
+            },
+            "analysis": {
+                "mesh_count": 1,
+                "node_count": 1,
+                "status": "analyzed",
+                "analyzer_version": "1.0",
+                "source_root_transform": {},
+                "bounds": {
+                    "min": [0, 0, 0],
+                    "max": [1, 1, 1],
+                    "dimensions": [1, 1, 1],
+                },
+                "coordinate_frame": {"up_axis": "Y", "forward_axis": "-Z"},
+            },
+            "classification": {
+                "category": "other",
+                "subcategory": "unknown",
+                "role": "none",
+                "facade_orientation": "unknown",
+                "confidence": 0.0,
+                "needs_review": True,
+                "provenance": "rules",
+            },
+            "review": {"status": "pending"},
+        }
+
+        original_read = repo.read
+        repo.read = MagicMock(return_value=mock_record)
 
         # 故障注入：让 _upsert_db_entry 失败
         original_upsert = repo._upsert_db_entry
@@ -322,30 +360,37 @@ def test_sqlite_failure_no_old_record_raises_original():
             side_effect=sqlite3.OperationalError("SQLite failure")
         )
 
-        # 由于 manifest 文件存在，old_record 不为 None
-        # 所以会尝试恢复，但恢复会成功（因为 save_manifest 没有被 mock）
         exception_raised = False
+        raised_exception = None
         try:
-            repo.update("test_asset_001", {
+            repo.update("ghost_asset", {
                 "classification": {
                     "category": "prop",
                     "subcategory": "furniture",
                 }
             })
-        except sqlite3.OperationalError:
+        except ManifestRecoveryError:
+            # 不应抛出 ManifestRecoveryError（因为 old_record 为 None，不尝试恢复）
+            pass
+        except sqlite3.OperationalError as e:
             exception_raised = True
-
-        assert exception_raised, "应抛出原始 SQLite 异常"
+            raised_exception = e
 
         # 恢复原始方法
+        repo.read = original_read
         repo._upsert_db_entry = original_upsert
 
-        # 验证 Manifest 已恢复（因为 save_manifest 成功了）
-        restored = load_manifest(manifest_path)
-        assert restored["classification"]["category"] == "other", \
-            "Manifest 应恢复到旧值"
+        assert exception_raised, \
+            "old_record 为 None 时应直接抛出原始 SQLite 异常"
+        assert not isinstance(raised_exception, ManifestRecoveryError), \
+            "old_record 为 None 时不应抛出 ManifestRecoveryError"
 
-        print("✅ 测试5通过：SQLite 失败时恢复成功后抛出原始异常")
+        # old_record 为 None 时，update() 不尝试恢复 Manifest。
+        # save_manifest 在 _upsert_db_entry 之前执行，所以 manifest 文件
+        # 会被创建为新值，但 SQLite 未同步——这是预期行为（SQLite 是可重建索引）。
+        # 关键验证：不抛出 ManifestRecoveryError，直接抛出原始异常。
+
+        print("✅ 测试5通过：old_record 为 None 时直接抛出原始 SQLite 异常")
     finally:
         cleanup_test_env(tmp_dir)
 

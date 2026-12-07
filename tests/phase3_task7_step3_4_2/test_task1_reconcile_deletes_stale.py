@@ -416,6 +416,99 @@ def test_reconcile_reports_deleted_count():
         cleanup_test_env(tmp_dir)
 
 
+def test_reconcile_repairs_after_sqlite_deletion_failure():
+    """
+    测试7：SQLite 删除失败后 reconcile 修复 stale 记录
+
+    场景：
+    1. 正常添加 candidate A（资产 key_a）和 candidate B（资产 key_b）
+    2. 模拟 Service 层回滚 candidate B：
+       - JSON 回滚成功（从 JSON 中删除 B）
+       - SQLite 删除失败（B 的记录残留在 SQLite 中）
+    3. 执行 reconcile()
+    4. 验证 SQLite 中 B 的 stale 记录已被删除
+    5. 验证 candidate A 的记录不受影响（无关资产）
+    """
+    tmp_dir, history_dir, db_path = setup_test_env()
+    try:
+        repo = ClassificationHistoryRepository(history_dir, db_path)
+
+        # 资产 A：正常添加
+        asset_key_a = "test_key_a"
+        c_a = _make_candidate(asset_key_a, "id_a")
+        repo.add_candidate(c_a)
+
+        # 资产 B：正常添加
+        asset_key_b = "test_key_b"
+        c_b = _make_candidate(asset_key_b, "id_b")
+        repo.add_candidate(c_b)
+
+        # 模拟 Service 层回滚 c_b：
+        # 1. JSON 回滚成功（从 JSON 中删除 c_b 和对应的 event）
+        history = repo._load_history(asset_key_b)
+        history["candidates"] = []
+        history["events"] = []
+        repo._save_history(asset_key_b, history)
+
+        # 2. SQLite 删除失败（c_b 的记录残留在 SQLite 中）
+        # 不删除 SQLite 中的 c_b 记录，模拟删除失败
+
+        # 验证 SQLite 中仍然有 c_b 的残留记录
+        rows = query_sqlite(
+            db_path,
+            "SELECT candidate_id FROM classification_candidates WHERE asset_key = ?",
+            (asset_key_b,),
+        )
+        assert len(rows) == 1, \
+            "SQLite 中应有 c_b 的残留记录（模拟删除失败）"
+
+        # 执行 reconcile
+        result = repo.reconcile()
+
+        # 验证 SQLite 中 c_b 的 stale 记录已被删除
+        rows = query_sqlite(
+            db_path,
+            "SELECT candidate_id FROM classification_candidates WHERE asset_key = ?",
+            (asset_key_b,),
+        )
+        assert len(rows) == 0, \
+            f"reconcile 后 SQLite 中不应有 c_b 的 stale 记录，实际 {len(rows)}"
+
+        # 验证 c_b 的 event 也被删除
+        rows = query_sqlite(
+            db_path,
+            "SELECT event_id FROM classification_events WHERE asset_key = ?",
+            (asset_key_b,),
+        )
+        assert len(rows) == 0, \
+            f"reconcile 后 SQLite 中不应有 c_b 的 event，实际 {len(rows)}"
+
+        # 验证 candidate A 的记录不受影响（无关资产）
+        rows = query_sqlite(
+            db_path,
+            "SELECT candidate_id FROM classification_candidates WHERE asset_key = ?",
+            (asset_key_a,),
+        )
+        assert len(rows) == 1, \
+            f"无关资产 A 的 SQLite 记录应保留，实际 {len(rows)}"
+
+        rows = query_sqlite(
+            db_path,
+            "SELECT event_id FROM classification_events WHERE asset_key = ?",
+            (asset_key_a,),
+        )
+        assert len(rows) == 1, \
+            f"无关资产 A 的 event 记录应保留，实际 {len(rows)}"
+
+        # 验证 deleted 计数 > 0
+        assert result["deleted"] > 0, \
+            f"reconcile 应报告 deleted > 0，实际 {result['deleted']}"
+
+        print("✅ 测试7通过：SQLite 删除失败后 reconcile 修复 stale 记录")
+    finally:
+        cleanup_test_env(tmp_dir)
+
+
 if __name__ == "__main__":
     tests = [
         test_reconcile_deletes_stale_candidates,
@@ -424,6 +517,7 @@ if __name__ == "__main__":
         test_reconcile_does_not_delete_unrelated_assets,
         test_reconcile_idempotent,
         test_reconcile_reports_deleted_count,
+        test_reconcile_repairs_after_sqlite_deletion_failure,
     ]
 
     passed = 0
