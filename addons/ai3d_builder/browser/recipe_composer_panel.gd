@@ -213,7 +213,7 @@ func _on_recipe_selected(idx: int) -> void:
     _selected_recipe_id = recipe.get("recipe_id", "")
     _compose_btn.disabled = _selected_recipe_id.is_empty()
 
-    var info_text := "Recipe: " + recipe.get("display_name", "") + "\n"
+    var info_text: String = "Recipe: " + recipe.get("display_name", "") + "\n"
     info_text += "ID: " + _selected_recipe_id + "\n"
     info_text += "Category: " + recipe.get("category", "") + "\n"
     info_text += "Modules: " + str(recipe.get("module_count", 0)) + "\n"
@@ -294,7 +294,7 @@ func _display_composition_result(data: Dictionary) -> void:
         var code: String = issue.get("code", "")
         var message: String = issue.get("message", "")
         var module_id: String = issue.get("module_id", "")
-        var text := severity.upper() + " [" + code + "]"
+        var text: String = severity.to_upper() + " [" + code + "]"
         if not module_id.is_empty():
             text += " (" + module_id + ")"
         text += ": " + message

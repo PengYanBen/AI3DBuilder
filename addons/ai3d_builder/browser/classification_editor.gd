@@ -211,31 +211,31 @@ func _add_edit_row(grid: GridContainer, label_text: String, control: Control) ->
 # ============================================================================
 
 func show_editor(asset_id: String) -> void:
-	## 显示编辑器，加载 taxonomy 和当前分类数据
-	_asset_id = asset_id
-	_request_generation += 1  # 递增代次，使旧的异步回调失效
-	_submit_generation += 1  # 递增提交代次，使旧的提交回调失效
-	_taxonomy_loaded = false
-	_classification_loaded = false
-	_current_classification = {}
-	_current_version = ""
-	_editing_tags = []
-	_conflict_label.visible = false
-	_notes_input.text = ""
-	_set_state("loading")
+    ## 显示编辑器，加载 taxonomy 和当前分类数据
+    _asset_id = asset_id
+    _request_generation += 1  # 递增代次，使旧的异步回调失效
+    _submit_generation += 1  # 递增提交代次，使旧的提交回调失效
+    _taxonomy_loaded = false
+    _classification_loaded = false
+    _current_classification = {}
+    _current_version = ""
+    _editing_tags = []
+    _conflict_label.visible = false
+    _notes_input.text = ""
+    _set_state("loading")
 
-	if _bridge == null:
-		_bridge = AssetRepositoryBridge.new()
+    if _bridge == null:
+        _bridge = AssetRepositoryBridge.new()
 
-	# Taxonomy 是全局数据，可独立缓存，不需要代次保护
-	_bridge.get_taxonomy_async(_on_taxonomy_loaded)
+    # Taxonomy 是全局数据，可独立缓存，不需要代次保护
+    _bridge.get_taxonomy_async(_on_taxonomy_loaded)
 
-	# 分类详情需要代次保护，防止 A→B 切换时旧响应覆盖新显示
-	var current_generation := _request_generation
-	_bridge.get_classification_detail_async(
-		asset_id,
-		_on_classification_loaded.bind(current_generation)
-	)
+    # 分类详情需要代次保护，防止 A→B 切换时旧响应覆盖新显示
+    var current_generation := _request_generation
+    _bridge.get_classification_detail_async(
+        asset_id,
+        _on_classification_loaded.bind(current_generation)
+    )
 
 # ============================================================================
 # 数据加载回调
@@ -263,27 +263,27 @@ func _on_taxonomy_loaded(response: Dictionary) -> void:
         _set_state("ready")
 
 func _on_classification_loaded(generation: int, response: Dictionary) -> void:
-	## 分类详情数据加载完成
-	# 异步竞态保护：验证响应是否属于当前请求代次
-	if generation != _request_generation:
-		# 旧请求的响应，丢弃
-		return
+    ## 分类详情数据加载完成
+    # 异步竞态保护：验证响应是否属于当前请求代次
+    if generation != _request_generation:
+        # 旧请求的响应，丢弃
+        return
 
-	if response.get("status", "") != "ok":
-		_set_state("error")
-		_error_label.text = "Failed to load classification: " + response.get("error_message", "Unknown error")
-		return
+    if response.get("status", "") != "ok":
+        _set_state("error")
+        _error_label.text = "Failed to load classification: " + response.get("error_message", "Unknown error")
+        return
 
-	var data: Dictionary = response.get("data", {})
-	_current_classification = data.get("current", {})
-	_current_version = _current_classification.get("version", "")
-	_classification_loaded = true
+    var data: Dictionary = response.get("data", {})
+    _current_classification = data.get("current", {})
+    _current_version = _current_classification.get("version", "")
+    _classification_loaded = true
 
-	if _taxonomy_loaded:
-		_set_initial_values()
+    if _taxonomy_loaded:
+        _set_initial_values()
 
-	if _state == "loading":
-		_set_state("ready")
+    if _state == "loading":
+        _set_state("ready")
 
 # ============================================================================
 # 下拉菜单填充
@@ -458,36 +458,36 @@ func _refresh_tag_list() -> void:
         _tag_list.add_child(tag_row)
 
 func _on_submit_pressed() -> void:
-	## 提交人工分类覆盖
-	if _asset_id.is_empty():
-		return
+    ## 提交人工分类覆盖
+    if _asset_id.is_empty():
+        return
 
-	_set_state("submitting")
-	_conflict_label.visible = false
-	_submit_button.disabled = true
+    _set_state("submitting")
+    _conflict_label.visible = false
+    _submit_button.disabled = true
 
-	var category: String = _category_dropdown.get_item_text(_category_dropdown.selected)
-	var subcategory: String = _subcategory_dropdown.get_item_text(_subcategory_dropdown.selected)
-	var role: String = _role_dropdown.get_item_text(_role_dropdown.selected)
-	var facade_orientation: String = _facade_orientation_dropdown.get_item_text(_facade_orientation_dropdown.selected)
-	var notes: String = _notes_input.text
+    var category: String = _category_dropdown.get_item_text(_category_dropdown.selected)
+    var subcategory: String = _subcategory_dropdown.get_item_text(_subcategory_dropdown.selected)
+    var role: String = _role_dropdown.get_item_text(_role_dropdown.selected)
+    var facade_orientation: String = _facade_orientation_dropdown.get_item_text(_facade_orientation_dropdown.selected)
+    var notes: String = _notes_input.text
 
-	# 提交代次保护：切换资产后旧提交回调不能污染新资产界面
-	_submit_generation += 1
-	var current_submit_gen := _submit_generation
-	var submit_asset_id := _asset_id
+    # 提交代次保护：切换资产后旧提交回调不能污染新资产界面
+    _submit_generation += 1
+    var current_submit_gen := _submit_generation
+    var submit_asset_id := _asset_id
 
-	_bridge.submit_override_async(
-		_asset_id,
-		category,
-		subcategory,
-		role,
-		facade_orientation,
-		_editing_tags,
-		notes,
-		_current_version,
-		_on_override_result.bind(current_submit_gen, submit_asset_id)
-	)
+    _bridge.submit_override_async(
+        _asset_id,
+        category,
+        subcategory,
+        role,
+        facade_orientation,
+        _editing_tags,
+        notes,
+        _current_version,
+        _on_override_result.bind(current_submit_gen, submit_asset_id)
+    )
 
 func _on_reset_pressed() -> void:
     ## 重置到当前分类值
@@ -496,46 +496,46 @@ func _on_reset_pressed() -> void:
     _conflict_label.visible = false
 
 func _on_override_result(submit_gen: int, submit_asset_id: String, response: Dictionary) -> void:
-	## submit_override 结果回调
-	# 异步竞态保护：验证提交代次和资产 ID 是否匹配
-	if submit_gen != _submit_generation or submit_asset_id != _asset_id:
-		# 旧提交的响应（用户已切换资产），丢弃
-		return
+    ## submit_override 结果回调
+    # 异步竞态保护：验证提交代次和资产 ID 是否匹配
+    if submit_gen != _submit_generation or submit_asset_id != _asset_id:
+        # 旧提交的响应（用户已切换资产），丢弃
+        return
 
-	_submit_button.disabled = false
+    _submit_button.disabled = false
 
-	if response.get("status", "") == "ok":
-		# 成功：更新当前分类和版本
-		var data: Dictionary = response.get("data", {})
-		_current_classification = data.get("current", {})
-		_current_version = _current_classification.get("version", "")
-		_version_label.text = "Version: " + _current_version
-		_conflict_label.visible = false
-		_set_state("ready")
-		classification_changed.emit(_asset_id)
-		return
+    if response.get("status", "") == "ok":
+        # 成功：更新当前分类和版本
+        var data: Dictionary = response.get("data", {})
+        _current_classification = data.get("current", {})
+        _current_version = _current_classification.get("version", "")
+        _version_label.text = "Version: " + _current_version
+        _conflict_label.visible = false
+        _set_state("ready")
+        classification_changed.emit(_asset_id)
+        return
 
-	var error_code: String = response.get("error_code", "")
+    var error_code: String = response.get("error_code", "")
 
-	if error_code == "CONFLICT":
-		# 并发冲突：显示警告，更新当前分类数据
-		_conflict_label.text = "⚠ Data has been modified by another user. Values updated to latest."
-		_conflict_label.visible = true
+    if error_code == "CONFLICT":
+        # 并发冲突：显示警告，更新当前分类数据
+        _conflict_label.text = "⚠ Data has been modified by another user. Values updated to latest."
+        _conflict_label.visible = true
 
-		var error_details: Dictionary = response.get("error_details", {})
-		var new_current: Dictionary = error_details.get("current", {})
-		if not new_current.is_empty():
-			_current_classification = new_current
-			_current_version = _current_classification.get("version", "")
-			_version_label.text = "Version: " + _current_version
-			_set_initial_values()
-		_set_state("ready")
-		return
+        var error_details: Dictionary = response.get("error_details", {})
+        var new_current: Dictionary = error_details.get("current", {})
+        if not new_current.is_empty():
+            _current_classification = new_current
+            _current_version = _current_classification.get("version", "")
+            _version_label.text = "Version: " + _current_version
+            _set_initial_values()
+        _set_state("ready")
+        return
 
-	# 其他错误
-	_set_state("error")
-	var error_msg: String = response.get("error_message", "Unknown error")
-	_error_label.text = "Submit failed: " + error_msg
+    # 其他错误
+    _set_state("error")
+    var error_msg: String = response.get("error_message", "Unknown error")
+    _error_label.text = "Submit failed: " + error_msg
 
 # ============================================================================
 # 状态管理
