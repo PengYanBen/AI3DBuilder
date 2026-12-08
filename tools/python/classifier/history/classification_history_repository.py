@@ -16,6 +16,7 @@ Phase 3 Task 5 — Classification History Repository
 
 import json
 import os
+import sqlite3
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
@@ -735,47 +736,65 @@ class ClassificationHistoryRepository:
 
         # 恢复标记文件处理：同步 SQLite assets 表
         recovered = 0
+        recovery_failed = 0
         if self.db_path:
             data_dir = os.path.dirname(self.history_dir)
-            try:
-                from recovery_pending import get_all_recovery_pending, delete_recovery_pending
-                from database import DatabaseConnection
-                from manifest_writer import load_manifest
-                recovery_list = get_all_recovery_pending(data_dir)
-                for recovery_info in recovery_list:
-                    manifest_path = recovery_info.get("manifest_path", "")
-                    if os.path.isfile(manifest_path):
-                        try:
-                            from manifest_writer import load_manifest
-                            record = load_manifest(manifest_path)
-                            if record:
-                                classification = record.get("classification", {})
-                                conn_manager = DatabaseConnection(self.db_path)
-                                with conn_manager as conn:
-                                    conn.execute(
-                                        "UPDATE assets SET "
-                                        "category = ?, subcategory = ?, "
-                                        "role = ?, facade_orientation = ?, "
-                                        "confidence = ?, needs_review = ? "
-                                        "WHERE asset_id = ?",
-                                        (
-                                            classification.get("category", "other"),
-                                            classification.get("subcategory", "unknown"),
-                                            classification.get("role", "none"),
-                                            classification.get("facade_orientation", "unknown"),
-                                            classification.get("confidence", 0.0),
-                                            1 if classification.get("needs_review", True) else 0,
-                                            record["asset_id"],
-                                        ),
-                                    )
-                                recovered += 1
-                        except Exception:
-                            pass
-                    # 删除恢复标记文件（无论恢复是否成功）
-                    asset_key = recovery_info.get("asset_key", "")
-                    if asset_key:
-                        delete_recovery_pending(data_dir, asset_key)
-            except Exception:
-                pass
+            from recovery_pending import (
+                get_all_recovery_pending, delete_recovery_pending,
+            )
+            from database import DatabaseConnection
+            from manifest_writer import load_manifest
+            recovery_list = get_all_recovery_pending(data_dir)
+            for recovery_info in recovery_list:
+                asset_key = recovery_info.get("asset_key", "")
+                manifest_path = recovery_info.get("manifest_path", "")
 
-        return {"synced": synced, "deleted": deleted, "failed": failed, "recovered": recovered}
+                # RC-4: Manifest 文件不存在时不删除标记，保留供后续重试
+                if not os.path.isfile(manifest_path):
+                    recovery_failed += 1
+                    continue
+
+                try:
+                    record = load_manifest(manifest_path)
+                    if not record:
+                        recovery_failed += 1
+                        continue
+
+                    classification = record.get("classification", {})
+                    conn_manager = DatabaseConnection(self.db_path)
+                    with conn_manager as conn:
+                        conn.execute(
+                            "UPDATE assets SET "
+                            "category = ?, subcategory = ?, "
+                            "role = ?, facade_orientation = ?, "
+                            "confidence = ?, needs_review = ? "
+                            "WHERE asset_id = ?",
+                            (
+                                classification.get("category", "other"),
+                                classification.get("subcategory", "unknown"),
+                                classification.get("role", "none"),
+                                classification.get("facade_orientation", "unknown"),
+                                classification.get("confidence", 0.0),
+                                1 if classification.get("needs_review", True) else 0,
+                                record["asset_id"],
+                            ),
+                        )
+                    # RC-1: 只有恢复成功后才删除标记文件
+                    recovered += 1
+                    if asset_key:
+                        try:
+                            delete_recovery_pending(data_dir, asset_key)
+                        except OSError:
+                            # 标记删除失败不影响恢复结果，标记会在下次 Reconcile 时重试
+                            pass
+                except (sqlite3.Error, IOError, json.JSONDecodeError, KeyError):
+                    # RC-2: 精确捕获异常，不静默吞掉；保留标记供后续重试
+                    recovery_failed += 1
+
+        return {
+            "synced": synced,
+            "deleted": deleted,
+            "failed": failed,
+            "recovered": recovered,
+            "recovery_failed": recovery_failed,
+        }

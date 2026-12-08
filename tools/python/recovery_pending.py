@@ -49,8 +49,22 @@ def create_recovery_pending(
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    with open(recovery_file, "w", encoding="utf-8") as f:
-        json.dump(recovery_info, f, indent=2, ensure_ascii=False)
+    # 原子写入：先写临时文件，flush+fsync 后 os.replace 替换目标文件
+    tmp_file = recovery_file + ".tmp"
+    try:
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(recovery_info, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_file, recovery_file)
+    except Exception:
+        # 写入失败时清理临时文件，不影响原有标记
+        if os.path.isfile(tmp_file):
+            try:
+                os.remove(tmp_file)
+            except OSError:
+                pass
+        raise
 
     return recovery_file
 
