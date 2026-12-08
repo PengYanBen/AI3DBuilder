@@ -35,7 +35,7 @@ from recipe.exceptions import (
 # 复用 Phase 4 的数学工具和 Connector 服务
 from connector.math_utils import (
     mat4_identity, mat4_from_translation, mat4_from_rotation_basis,
-    mat4_mul, mat3_from_euler_deg, mat3_identity,
+    mat4_from_scale, mat4_mul, mat3_from_euler_deg, mat3_identity,
 )
 from connector.service import ConnectorService
 
@@ -96,8 +96,8 @@ class SceneComposer:
 
         result = CompositionResult(recipe_id=recipe_id)
 
-        # Step 2: 验证所有资产存在
-        self._validate_assets_exist(recipe, result)
+        # Step 2: 验证所有资产存在，收集缺失资产的模块
+        missing_asset_modules = self._validate_assets_exist(recipe, result)
 
         # Step 3: 确定组合顺序（拓扑排序）
         order = self._topological_sort(recipe, result)
@@ -105,7 +105,7 @@ class SceneComposer:
         # Step 4: 逐步组合
         # 维护已放置模块的世界变换矩阵
         module_world_transforms: Dict[str, List[List[float]]] = {}
-        # 维护已占用 Connector 集合: (asset_id, connector_id)
+        # 维护已占用 Connector 集合: (module_id, connector_id)
         occupied_connectors: Set[Tuple[str, str]] = set()
 
         for module_id in order:
@@ -116,6 +116,10 @@ class SceneComposer:
                     f"Module '{module_id}' not found in Recipe",
                     module_id=module_id,
                 )
+                continue
+
+            # 修复2: 缺失资产的模块不能生成 Placement
+            if module_id in missing_asset_modules:
                 continue
 
             try:
@@ -158,8 +162,16 @@ class SceneComposer:
     # 内部方法
     # ========================================================================
 
-    def _validate_assets_exist(self, recipe: Recipe, result: CompositionResult) -> None:
-        """验证 Recipe 中引用的所有资产都存在于 ManifestRepository"""
+    def _validate_assets_exist(
+        self, recipe: Recipe, result: CompositionResult
+    ) -> Set[str]:
+        """
+        验证 Recipe 中引用的所有资产都存在于 ManifestRepository。
+
+        Returns:
+            缺失资产的模块 ID 集合
+        """
+        missing_modules: Set[str] = set()
         for module in recipe.modules:
             asset = self.manifest_repo.crud.read(module.asset_id)
             if asset is None:
@@ -168,6 +180,8 @@ class SceneComposer:
                     f"Asset '{module.asset_id}' (module '{module.module_id}') not found in Manifest",
                     module_id=module.module_id,
                 )
+                missing_modules.add(module.module_id)
+        return missing_modules
 
     def _topological_sort(
         self, recipe: Recipe, result: CompositionResult
@@ -299,8 +313,8 @@ class SceneComposer:
         rot = module.placement.rotation_deg or [0.0, 0.0, 0.0]
         scale = module.placement.scale or [1.0, 1.0, 1.0]
 
-        # 构建 4x4 世界变换矩阵
-        world_transform = self._build_world_transform(pos, rot)
+        # 构建 4x4 世界变换矩阵（包含 scale）
+        world_transform = self._build_world_transform(pos, rot, scale)
 
         module_world_transforms[module.module_id] = world_transform
 
@@ -325,42 +339,45 @@ class SceneComposer:
         size_tolerance: float = 0.05,
         position_tolerance: float = 0.02,
     ) -> None:
-        """处理 connector_attach placement 模块"""
-        # 找到 source module（要连接到的模块）
-        source_module_id = self._find_source_module(module, recipe)
+        """
+        处理 connector_attach placement 模块。
 
-        if source_module_id is None:
-            raise NoMatchingConnectorError(
-                module.module_id, "?",
-                "No source module found for connector_attach"
-            )
-
-        if source_module_id not in module_world_transforms:
-            raise CompositionError(
-                f"Source module '{source_module_id}' has not been placed yet"
-            )
-
-        source_module = recipe.get_module(source_module_id)
-        if source_module is None:
-            raise CompositionError(
-                f"Source module '{source_module_id}' not found in Recipe"
-            )
-
-        source_world_transform = module_world_transforms[source_module_id]
-
-        # 获取 Connector 约束
+        修复1: 每个 connector_constraint 使用自己的 target_module_id
+        查找对应的 source module 和世界变换，不再使用统一的 source。
+        """
         constraints = module.connector_constraints
         if not constraints:
-            # 从 placement 推断
+            # 从 placement 推断约束，使用根模块作为 target
+            root = recipe.get_root_module()
             constraints = [ConnectorConstraint(
                 source_connector_id=module.placement.source_connector_id,
-                target_module_id=source_module_id,
+                target_module_id=root.module_id,
                 target_connector_id=module.placement.target_connector_id,
             )]
 
         # 尝试每个约束，直到找到匹配
         placed = False
         for cc in constraints:
+            # 修复1: 每个 constraint 使用自己的 target_module_id
+            source_module = recipe.get_module(cc.target_module_id)
+            if source_module is None:
+                result.add_error(
+                    "MODULE_NOT_FOUND",
+                    f"Source module '{cc.target_module_id}' not found in Recipe",
+                    module_id=module.module_id,
+                )
+                continue
+
+            if cc.target_module_id not in module_world_transforms:
+                result.add_error(
+                    "COMPOSITION_ERROR",
+                    f"Source module '{cc.target_module_id}' has not been placed yet",
+                    module_id=module.module_id,
+                )
+                continue
+
+            source_world_transform = module_world_transforms[cc.target_module_id]
+
             try:
                 placement_transform = self._connect_via_constraint(
                     source_module, module, cc,
@@ -373,12 +390,12 @@ class SceneComposer:
                 )
 
                 if placement_transform is not None:
-                    # 构建目标模块的世界变换矩阵
+                    # 构建目标模块的世界变换矩阵（包含 scale）
                     pos = placement_transform.get("position_m", [0.0, 0.0, 0.0])
                     rot = placement_transform.get("rotation_deg", [0.0, 0.0, 0.0])
                     scale = placement_transform.get("scale", [1.0, 1.0, 1.0])
 
-                    world_transform = self._build_world_transform(pos, rot)
+                    world_transform = self._build_world_transform(pos, rot, scale)
                     module_world_transforms[module.module_id] = world_transform
 
                     result.placements.append(ResultPlacement(
@@ -401,7 +418,7 @@ class SceneComposer:
 
         if not placed:
             raise NoMatchingConnectorError(
-                module.module_id, source_module_id,
+                module.module_id, "?",
                 "All connector constraints failed"
             )
 
@@ -443,9 +460,9 @@ class SceneComposer:
                        target_connector_id=cc.source_connector_id,  # target_module 的 Connector
                        source_world_transform=source_world_transform)
         """
-        # 检查 Connector 占用
-        source_key = (source_module.asset_id, cc.target_connector_id)
-        target_key = (target_module.asset_id, cc.source_connector_id)
+        # 修复6: 使用 (module_id, connector_id) 作为占用键，避免同 asset_id 多实例冲突
+        source_key = (source_module.module_id, cc.target_connector_id)
+        target_key = (target_module.module_id, cc.source_connector_id)
 
         if source_key in occupied_connectors:
             raise ConnectorOccupiedError(
@@ -507,31 +524,24 @@ class SceneComposer:
 
         return placement_transform
 
-    def _find_source_module(
-        self, module: RecipeModule, recipe: Recipe
-    ) -> Optional[str]:
-        """
-        找到 connector_attach 模块的 source module。
-
-        优先从 connector_constraints 中获取 target_module_id。
-        如果没有 constraints，使用 Recipe 的 root_module_id。
-        """
-        if module.connector_constraints:
-            # 使用第一个 constraint 的 target_module_id
-            return module.connector_constraints[0].target_module_id
-
-        # 没有 constraints，使用根模块
-        root = recipe.get_root_module()
-        return root.module_id
-
     def _build_world_transform(
-        self, position: List[float], rotation_deg: List[float]
+        self,
+        position: List[float],
+        rotation_deg: List[float],
+        scale: Optional[List[float]] = None,
     ) -> List[List[float]]:
-        """从 position 和 rotation 构建 4x4 世界变换矩阵"""
+        """
+        从 position、rotation 和 scale 构建 4x4 世界变换矩阵。
+
+        变换顺序：T * R * S（先缩放，再旋转，最后平移）
+        """
         t = mat4_from_translation(position[0], position[1], position[2])
         r = mat4_from_rotation_basis(
             mat3_from_euler_deg(rotation_deg[0], rotation_deg[1], rotation_deg[2])
         )
+        if scale is not None:
+            s = mat4_from_scale(scale[0], scale[1], scale[2])
+            return mat4_mul(t, mat4_mul(r, s))
         return mat4_mul(t, r)
 
     def _validate_all_connections(

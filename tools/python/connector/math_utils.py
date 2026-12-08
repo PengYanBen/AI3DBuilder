@@ -193,6 +193,16 @@ def mat4_from_translation(x: float, y: float, z: float) -> List[List[float]]:
     ]
 
 
+def mat4_from_scale(sx: float, sy: float, sz: float) -> List[List[float]]:
+    """从缩放构建 4×4 矩阵"""
+    return [
+        [sx, 0.0, 0.0, 0.0],
+        [0.0, sy, 0.0, 0.0],
+        [0.0, 0.0, sz, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
 def mat4_from_rotation_basis(basis: List[List[float]]) -> List[List[float]]:
     """从 3×3 旋转矩阵构建 4×4 矩阵"""
     return [

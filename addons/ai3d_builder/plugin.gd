@@ -5,6 +5,7 @@ extends EditorPlugin
 var _config_manager: ConfigManager
 var _status_panel: StatusPanel
 var _asset_browser: AssetBrowser
+var _recipe_composer_panel: RecipeComposerPanel
 
 func _enter_tree() -> void:
     _config_manager = ConfigManager.new()
@@ -19,7 +20,16 @@ func _enter_tree() -> void:
     _asset_browser = AssetBrowser.new()
     add_control_to_bottom_panel(_asset_browser, "Asset Browser")
 
+    # Phase 5: Recipe Composer
+    _recipe_composer_panel = RecipeComposerPanel.new()
+    add_control_to_bottom_panel(_recipe_composer_panel, "Recipe Composer")
+
 func _exit_tree() -> void:
+    if _recipe_composer_panel != null:
+        remove_control_from_bottom_panel(_recipe_composer_panel)
+        _recipe_composer_panel.queue_free()
+        _recipe_composer_panel = null
+
     if _asset_browser != null:
         remove_control_from_bottom_panel(_asset_browser)
         _asset_browser.queue_free()

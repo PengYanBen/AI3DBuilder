@@ -1,0 +1,77 @@
+{
+    "schema_version": "1.0",
+    "recipe_id": "demo_four_walls_v1",
+    "display_name": "Demo: Four Walls (Closed Room)",
+    "description": "Four walls forming a closed room via sequential connector attachment",
+    "category": "building",
+    "version": "1.0.0",
+    "coordinate_frame": "godot_y_up_meters",
+    "root_module_id": "wall_a",
+    "footprint_m": [4.0, 4.0],
+    "floor_count": 1,
+    "floor_height_m": 3.0,
+    "modules": [
+        {
+            "module_id": "wall_a",
+            "asset_id": "asset_wall_a_placeholder",
+            "placement": {
+                "mode": "explicit",
+                "position_m": [0.0, 0.0, 0.0],
+                "rotation_deg": [0.0, 0.0, 0.0],
+                "scale": [1.0, 1.0, 1.0]
+            },
+            "role": "wall"
+        },
+        {
+            "module_id": "wall_b",
+            "asset_id": "asset_wall_b_placeholder",
+            "placement": {
+                "mode": "connector_attach",
+                "source_connector_id": "left_edge",
+                "target_connector_id": "right_edge"
+            },
+            "role": "wall",
+            "connector_constraints": [
+                {
+                    "source_connector_id": "left_edge",
+                    "target_module_id": "wall_a",
+                    "target_connector_id": "right_edge"
+                }
+            ]
+        },
+        {
+            "module_id": "wall_c",
+            "asset_id": "asset_wall_c_placeholder",
+            "placement": {
+                "mode": "connector_attach",
+                "source_connector_id": "left_edge",
+                "target_connector_id": "right_edge"
+            },
+            "role": "wall",
+            "connector_constraints": [
+                {
+                    "source_connector_id": "left_edge",
+                    "target_module_id": "wall_b",
+                    "target_connector_id": "right_edge"
+                }
+            ]
+        },
+        {
+            "module_id": "wall_d",
+            "asset_id": "asset_wall_d_placeholder",
+            "placement": {
+                "mode": "connector_attach",
+                "source_connector_id": "left_edge",
+                "target_connector_id": "right_edge"
+            },
+            "role": "wall",
+            "connector_constraints": [
+                {
+                    "source_connector_id": "left_edge",
+                    "target_module_id": "wall_c",
+                    "target_connector_id": "right_edge"
+                }
+            ]
+        }
+    ]
+}

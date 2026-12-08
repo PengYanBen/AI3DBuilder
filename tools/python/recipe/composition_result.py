@@ -107,6 +107,7 @@ class CompositionResult:
     connections: List[ConnectionRecord] = field(default_factory=list)
     issues: List[IssueRecord] = field(default_factory=list)
     statistics: Dict[str, Any] = field(default_factory=dict)
+    composition_id: str = ""
 
     def __post_init__(self):
         if not self.statistics:
@@ -118,11 +119,8 @@ class CompositionResult:
                 "failed": 0,
                 "skipped": 0,
             }
-
-    @property
-    def composition_id(self) -> str:
-        """生成唯一组合 ID"""
-        return f"comp_{self.recipe_id}_{uuid.uuid4().hex[:8]}"
+        if not self.composition_id:
+            self.composition_id = f"comp_{self.recipe_id}_{uuid.uuid4().hex[:8]}"
 
     def to_dict(self) -> Dict[str, Any]:
         # 更新统计

@@ -1,0 +1,40 @@
+{
+    "schema_version": "1.0",
+    "recipe_id": "demo_two_walls_v1",
+    "display_name": "Demo: Two Walls",
+    "description": "Two walls connected via right_edge to left_edge",
+    "category": "building",
+    "version": "1.0.0",
+    "coordinate_frame": "godot_y_up_meters",
+    "root_module_id": "wall_a",
+    "modules": [
+        {
+            "module_id": "wall_a",
+            "asset_id": "asset_wall_a_placeholder",
+            "placement": {
+                "mode": "explicit",
+                "position_m": [0.0, 0.0, 0.0],
+                "rotation_deg": [0.0, 0.0, 0.0],
+                "scale": [1.0, 1.0, 1.0]
+            },
+            "role": "wall"
+        },
+        {
+            "module_id": "wall_b",
+            "asset_id": "asset_wall_b_placeholder",
+            "placement": {
+                "mode": "connector_attach",
+                "source_connector_id": "left_edge",
+                "target_connector_id": "right_edge"
+            },
+            "role": "wall",
+            "connector_constraints": [
+                {
+                    "source_connector_id": "left_edge",
+                    "target_module_id": "wall_a",
+                    "target_connector_id": "right_edge"
+                }
+            ]
+        }
+    ]
+}
