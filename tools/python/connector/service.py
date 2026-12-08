@@ -157,9 +157,24 @@ class ConnectorService:
             except Exception:
                 continue
 
-        # 保存到 Manifest（替换整个 connectors 数组）
+        # 保存到 Manifest
+        # 检测结果不为空：合并新检测的 Connector 与旧的人工标注 Connector
+        #   （provenance=manual），manual Connector 的 connector_id 不与检测结果冲突时保留
+        # 检测结果为空：保留人工标注（provenance=manual）的旧 Connector，
+        #   清除非人工标注的旧数据，避免旧检测结果残留导致不一致
+        old_connectors = record.get("connectors", [])
+        manual_connectors = [
+            c for c in old_connectors
+            if c.get("provenance") == Provenance.MANUAL
+        ]
         if valid_connectors:
+            seen_ids = {c["connector_id"] for c in valid_connectors}
+            for mc in manual_connectors:
+                if mc["connector_id"] not in seen_ids:
+                    valid_connectors.append(mc)
             self.manifest_repo.crud.update(asset_id, {"connectors": valid_connectors})
+        else:
+            self.manifest_repo.crud.update(asset_id, {"connectors": manual_connectors})
 
         return valid_connectors
 
@@ -316,6 +331,7 @@ class ConnectorService:
         # Step 2: 选择匹配
         selected_match = None
         if source_connector_id and target_connector_id:
+            # 同时指定：必须匹配指定组合
             for m in match_result["matches"]:
                 if (m["source_connector_id"] == source_connector_id
                         and m["target_connector_id"] == target_connector_id):
@@ -327,10 +343,49 @@ class ConnectorService:
                     "match": None,
                     "validation": None,
                     "placement_transform": None,
-                    "error": f"specified match ({source_connector_id}, {target_connector_id}) not found",
+                    "error": (
+                        f"specified match ({source_connector_id}, "
+                        f"{target_connector_id}) not found"
+                    ),
                 }
+        elif source_connector_id:
+            # 只指定 source：筛选该源 Connector 的匹配，选最高分
+            candidates = [
+                m for m in match_result["matches"]
+                if m["source_connector_id"] == source_connector_id
+            ]
+            if not candidates:
+                return {
+                    "success": False,
+                    "match": None,
+                    "validation": None,
+                    "placement_transform": None,
+                    "error": (
+                        f"no matches for source connector "
+                        f"'{source_connector_id}'"
+                    ),
+                }
+            selected_match = candidates[0]
+        elif target_connector_id:
+            # 只指定 target：筛选该目标 Connector 的匹配，选最高分
+            candidates = [
+                m for m in match_result["matches"]
+                if m["target_connector_id"] == target_connector_id
+            ]
+            if not candidates:
+                return {
+                    "success": False,
+                    "match": None,
+                    "validation": None,
+                    "placement_transform": None,
+                    "error": (
+                        f"no matches for target connector "
+                        f"'{target_connector_id}'"
+                    ),
+                }
+            selected_match = candidates[0]
         else:
-            # 自动选择最高分匹配
+            # 两者均未指定：自动选择最高分匹配
             selected_match = match_result["matches"][0]
 
         # Step 3: 提取 Placement Transform

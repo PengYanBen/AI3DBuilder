@@ -212,6 +212,34 @@ def validate_connection(
     )
 
 
+def _make_occupancy_key(
+    connector: Dict,
+    world_transform: List[List[float]],
+    asset_id: Optional[str] = None,
+) -> str:
+    """
+    构建 Connector 占用唯一标识。
+
+    Connector ID 仅在单个 Asset 内唯一，不同 Asset 可能有相同名称的 Connector。
+    使用 Asset 身份 + Connector ID 区分占用对象。
+
+    Args:
+        connector: Connector 数据字典
+        world_transform: 资产的 4×4 世界变换矩阵
+        asset_id: 可选的资产 ID。如果提供，优先使用。
+
+    Returns:
+        占用唯一标识字符串
+    """
+    conn_id = connector.get("connector_id", "")
+    if asset_id:
+        return f"{asset_id}::{conn_id}"
+    # 退化方案：使用 world_transform 作为 Asset 身份标识
+    # （同一场景中两个不同 Asset 不太可能有完全相同的 4×4 变换矩阵）
+    wt_tuple = tuple(tuple(row) for row in world_transform)
+    return f"{wt_tuple}::{conn_id}"
+
+
 def validate_connections(
     connection_pairs: List[Dict],
     position_tolerance: float = 0.02,
@@ -261,9 +289,11 @@ def validate_connections(
         else:
             failed_pairs += 1
 
-        # 占用检查
-        source_key = f"{source_conn.get('connector_id', '')}"
-        target_key = f"{target_conn.get('connector_id', '')}"
+        # 占用检查：使用 Asset 身份 + Connector ID 区分占用对象
+        source_asset_id = pair.get("source_asset_id")
+        target_asset_id = pair.get("target_asset_id")
+        source_key = _make_occupancy_key(source_conn, source_wt, source_asset_id)
+        target_key = _make_occupancy_key(target_conn, target_wt, target_asset_id)
         occupied_connectors[source_key] = occupied_connectors.get(source_key, 0) + 1
         occupied_connectors[target_key] = occupied_connectors.get(target_key, 0) + 1
 
