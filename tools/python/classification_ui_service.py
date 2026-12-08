@@ -276,9 +276,15 @@ class ClassificationUIService:
 
         # 检查恢复标记文件（ManifestRecoveryError 后的未完成操作）
         from recovery_pending import get_recovery_pending
-        recovery_info = get_recovery_pending(
-            os.path.join(self.project_root, "data"), asset_key
-        )
+        from recovery_pending import RecoveryPendingCorruptedError
+        try:
+            recovery_info = get_recovery_pending(
+                os.path.join(self.project_root, "data"), asset_key
+            )
+        except RecoveryPendingCorruptedError as e:
+            recovery_info = None
+            result["recovery_corrupted"] = True
+            result["recovery_corrupted_error"] = str(e)
 
         result = {
             "asset_id": asset_id,

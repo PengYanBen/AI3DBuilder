@@ -737,17 +737,25 @@ class ClassificationHistoryRepository:
         # 恢复标记文件处理：同步 SQLite assets 表
         recovered = 0
         recovery_failed = 0
+        recovery_cleanup_failed = 0
+        corrupted_markers = 0
         if self.db_path:
             data_dir = os.path.dirname(self.history_dir)
             from recovery_pending import (
                 get_all_recovery_pending, delete_recovery_pending,
+                RecoveryPendingCorruptedError,
             )
             from database import DatabaseConnection
-            from manifest_writer import load_manifest
-            recovery_list = get_all_recovery_pending(data_dir)
-            for recovery_info in recovery_list:
+            from manifest_writer import load_manifest, validate_manifest_record
+            from manifest_writer import ManifestError
+
+            valid_list, corrupted_list = get_all_recovery_pending(data_dir)
+            corrupted_markers = len(corrupted_list)
+
+            for recovery_info in valid_list:
                 asset_key = recovery_info.get("asset_key", "")
                 manifest_path = recovery_info.get("manifest_path", "")
+                expected_asset_id = recovery_info.get("asset_id", "")
 
                 # RC-4: Manifest 文件不存在时不删除标记，保留供后续重试
                 if not os.path.isfile(manifest_path):
@@ -756,14 +764,34 @@ class ClassificationHistoryRepository:
 
                 try:
                     record = load_manifest(manifest_path)
-                    if not record:
+
+                    # Task 4: Manifest 结构和身份验证
+                    if not isinstance(record, dict):
+                        recovery_failed += 1
+                        continue
+
+                    if not record.get("asset_id"):
+                        recovery_failed += 1
+                        continue
+
+                    # 验证 asset_id 与 Recovery Pending 中的一致
+                    if record["asset_id"] != expected_asset_id:
                         recovery_failed += 1
                         continue
 
                     classification = record.get("classification", {})
+                    if not isinstance(classification, dict):
+                        recovery_failed += 1
+                        continue
+
+                    # 验证需要同步的字段类型
+                    if not isinstance(classification.get("category", ""), str):
+                        recovery_failed += 1
+                        continue
+
                     conn_manager = DatabaseConnection(self.db_path)
                     with conn_manager as conn:
-                        conn.execute(
+                        cursor = conn.execute(
                             "UPDATE assets SET "
                             "category = ?, subcategory = ?, "
                             "role = ?, facade_orientation = ?, "
@@ -773,22 +801,33 @@ class ClassificationHistoryRepository:
                                 classification.get("category", "other"),
                                 classification.get("subcategory", "unknown"),
                                 classification.get("role", "none"),
-                                classification.get("facade_orientation", "unknown"),
+                                classification.get(
+                                    "facade_orientation", "unknown"
+                                ),
                                 classification.get("confidence", 0.0),
-                                1 if classification.get("needs_review", True) else 0,
+                                1 if classification.get(
+                                    "needs_review", True
+                                ) else 0,
                                 record["asset_id"],
                             ),
                         )
+
+                        # Task 1: 检查 rowcount
+                        if cursor.rowcount != 1:
+                            recovery_failed += 1
+                            continue
+
                     # RC-1: 只有恢复成功后才删除标记文件
                     recovered += 1
                     if asset_key:
                         try:
                             delete_recovery_pending(data_dir, asset_key)
                         except OSError:
-                            # 标记删除失败不影响恢复结果，标记会在下次 Reconcile 时重试
-                            pass
-                except (sqlite3.Error, IOError, json.JSONDecodeError, KeyError):
-                    # RC-2: 精确捕获异常，不静默吞掉；保留标记供后续重试
+                            # Task 2: 删除失败单独报告，不影响 recovered
+                            recovery_cleanup_failed += 1
+                except (sqlite3.Error, IOError, json.JSONDecodeError,
+                        KeyError, ManifestError):
+                    # RC-2: 精确捕获异常；保留标记供后续重试
                     recovery_failed += 1
 
         return {
@@ -797,4 +836,6 @@ class ClassificationHistoryRepository:
             "failed": failed,
             "recovered": recovered,
             "recovery_failed": recovery_failed,
+            "recovery_cleanup_failed": recovery_cleanup_failed,
+            "corrupted_markers": corrupted_markers,
         }

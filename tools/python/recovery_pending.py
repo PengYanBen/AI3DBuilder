@@ -10,7 +10,20 @@ Recovery Pending — 恢复标记文件读写模块。
 import json
 import os
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+
+
+class RecoveryPendingCorruptedError(Exception):
+    """恢复标记文件损坏异常，携带文件路径和错误原因"""
+
+    def __init__(self, file_path: str, asset_key: str, error: str):
+        self.file_path = file_path
+        self.asset_key = asset_key
+        self.error = error
+        super().__init__(
+            f"Recovery pending file corrupted: {file_path} "
+            f"(asset_key={asset_key}): {error}"
+        )
 
 
 def _get_recovery_dir(data_dir: str) -> str:
@@ -74,7 +87,8 @@ def get_recovery_pending(data_dir: str, asset_key: str) -> Optional[Dict]:
     读取恢复标记文件。
 
     Returns:
-        恢复信息字典，如果不存在则返回 None
+        恢复信息字典，如果不存在则返回 None。
+        如果文件损坏则抛出 RecoveryPendingCorruptedError。
     """
     recovery_dir = _get_recovery_dir(data_dir)
     recovery_file = os.path.join(recovery_dir, f"{asset_key}.json")
@@ -85,8 +99,10 @@ def get_recovery_pending(data_dir: str, asset_key: str) -> Optional[Dict]:
     try:
         with open(recovery_file, "r", encoding="utf-8") as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
-        return None
+    except (json.JSONDecodeError, IOError) as e:
+        raise RecoveryPendingCorruptedError(
+            recovery_file, asset_key, str(e)
+        ) from e
 
 
 def delete_recovery_pending(data_dir: str, asset_key: str) -> bool:
@@ -105,29 +121,40 @@ def delete_recovery_pending(data_dir: str, asset_key: str) -> bool:
     return False
 
 
-def get_all_recovery_pending(data_dir: str) -> List[Dict]:
+def get_all_recovery_pending(
+    data_dir: str,
+) -> Tuple[List[Dict], List[Dict]]:
     """
     获取所有恢复标记文件。
 
     用于 Reconcile 批量处理和实例重建后扫描。
 
     Returns:
-        恢复信息字典列表
+        (valid_list, corrupted_list) 元组：
+        - valid_list: 有效恢复信息字典列表
+        - corrupted_list: 损坏文件信息列表，每项包含 file_path, asset_key, error
     """
     recovery_dir = _get_recovery_dir(data_dir)
 
     if not os.path.isdir(recovery_dir):
-        return []
+        return [], []
 
-    result = []
+    valid_list = []
+    corrupted_list = []
     for filename in os.listdir(recovery_dir):
         if not filename.endswith(".json"):
             continue
         path = os.path.join(recovery_dir, filename)
+        # 从文件名提取 asset_key（去掉 .json 后缀）
+        asset_key_from_name = filename[:-5]
         try:
             with open(path, "r", encoding="utf-8") as f:
-                result.append(json.load(f))
-        except (json.JSONDecodeError, IOError):
-            pass
+                valid_list.append(json.load(f))
+        except (json.JSONDecodeError, IOError) as e:
+            corrupted_list.append({
+                "file_path": path,
+                "asset_key": asset_key_from_name,
+                "error": str(e),
+            })
 
-    return result
+    return valid_list, corrupted_list
