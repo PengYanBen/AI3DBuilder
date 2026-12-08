@@ -17,6 +17,7 @@ from connector.exceptions import (
     ConnectorDuplicateError,
 )
 from connector.repository import ConnectorRepository
+from connector.service import ConnectorService
 
 __all__ = [
     "Connector",
@@ -28,4 +29,5 @@ __all__ = [
     "ConnectorValidationError",
     "ConnectorDuplicateError",
     "ConnectorRepository",
+    "ConnectorService",
 ]
