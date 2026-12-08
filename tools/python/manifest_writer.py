@@ -269,4 +269,61 @@ def validate_manifest_record(record: Dict) -> bool:
     if "status" not in review:
         raise ManifestError("Missing review.status")
 
+    # 验证 connectors（如果存在）— 与 asset_manifest_v2.json $defs.connector 一致
+    if "connectors" in record:
+        connectors = record["connectors"]
+        if not isinstance(connectors, list):
+            raise ManifestError("connectors must be an array")
+        for i, conn in enumerate(connectors):
+            if not isinstance(conn, dict):
+                raise ManifestError(f"connectors[{i}] must be an object")
+            # required 字段
+            for req_field in ["connector_id", "type", "local_position",
+                              "local_rotation_deg", "provenance", "confidence",
+                              "review_status"]:
+                if req_field not in conn:
+                    raise ManifestError(
+                        f"connectors[{i}] missing required field: {req_field}"
+                    )
+            # type 枚举
+            valid_types = {"wall_edge", "wall_top", "wall_bottom",
+                           "door_opening", "window_opening", "floor_edge",
+                           "roof_edge", "road_edge", "generic_attach"}
+            if conn["type"] not in valid_types:
+                raise ManifestError(
+                    f"connectors[{i}] invalid type: {conn['type']}"
+                )
+            # provenance 枚举
+            valid_provenances = {"manual", "rule_generated", "ai_suggested"}
+            if conn["provenance"] not in valid_provenances:
+                raise ManifestError(
+                    f"connectors[{i}] invalid provenance: {conn['provenance']}"
+                )
+            # review_status 枚举
+            valid_review_statuses = {"unreviewed", "needs_review",
+                                     "approved", "rejected"}
+            if conn["review_status"] not in valid_review_statuses:
+                raise ManifestError(
+                    f"connectors[{i}] invalid review_status: {conn['review_status']}"
+                )
+            # confidence 范围
+            conf = conn["confidence"]
+            if not isinstance(conf, (int, float)) or conf < 0 or conf > 1:
+                raise ManifestError(
+                    f"connectors[{i}] confidence must be 0-1, got: {conf}"
+                )
+            # connector_id 长度
+            cid = conn["connector_id"]
+            if not isinstance(cid, str) or len(cid) < 1 or len(cid) > 100:
+                raise ManifestError(
+                    f"connectors[{i}] connector_id must be 1-100 chars"
+                )
+            # local_position / local_rotation_deg 必须是 3 元素数组
+            for vec_field in ["local_position", "local_rotation_deg"]:
+                vec = conn[vec_field]
+                if not isinstance(vec, list) or len(vec) != 3:
+                    raise ManifestError(
+                        f"connectors[{i}] {vec_field} must be array of 3 numbers"
+                    )
+
     return True

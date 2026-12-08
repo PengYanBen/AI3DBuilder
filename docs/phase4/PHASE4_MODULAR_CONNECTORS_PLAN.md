@@ -105,13 +105,13 @@ Connector 数据模型已在 `asset_manifest_v2.json` 中定义。Phase 4 直接
 {
   "connector_id": "left_edge",
   "type": "wall_edge",
-  "local_position": [-2.0, 1.5, 0.0],
-  "local_rotation_deg": [0.0, -90.0, 0.0],
+    "local_position": [-2.0, 0.0, 1.5],
+    "local_rotation_deg": [0.0, 90.0, 0.0],
   "compatibility_tags": ["wall"],
   "profile": {
     "width_m": 0.25,
     "height_m": 3.0,
-    "depth_m": 0.0
+    "depth_m": 0.25
   },
   "provenance": "rule_generated",
   "confidence": 0.7,
@@ -171,7 +171,7 @@ SQLite 索引扩展：在 `assets` 表中增加 `connector_count` 和 `connector
 
 | 编号 | 问题 | 当前 Schema | 影响 | 处理方式 |
 |------|------|-------------|------|----------|
-| S1 | `profile.depth_m` 使用 `exclusiveMinimum: 0`，不允许值为 0 | `exclusiveMinimum: 0` | 墙体端面 `depth_m=0` 是合理的（端面没有深度约束），但 Schema 拒绝此值 | **代码层面**：验证逻辑允许 `depth_m=0`；**Schema 修改**（后续）：改为 `minimum: 0` |
+| S1 | `profile.depth_m` 使用 `exclusiveMinimum: 0`，不允许值为 0 | `exclusiveMinimum: 0` | 墙体端面 `depth_m=0` 在语义上合理（端面没有深度约束），但 Schema 拒绝此值 | **MVP 阶段**：严格遵循现有 Schema，`depth_m` 必须为正数（>0），不接受 `depth_m=0`。C.1 示例已改为 `depth_m=0.25`。**Schema 修改**（后续）：改为 `minimum: 0` 后才支持 `depth_m=0` |
 | S2 | `profile.width_m` 和 `profile.height_m` 同样使用 `exclusiveMinimum: 0` | `exclusiveMinimum: 0` | 虽然宽度和高度为 0 的情况较少，但 `minimum: 0` 更合理 | **Schema 修改**（后续）：改为 `minimum: 0` |
 | S3 | `occupied` 字段不应是 Connector 的静态属性 | Schema 中无 `occupied` 字段（正确） | 无问题 | 无需处理。占用状态是匹配过程的动态状态，由 Matching Engine 在运行时管理，不存储在 Manifest 中 |
 | S4 | Connector ID 在单个资产内必须唯一 | Schema 未定义唯一性约束 | 重复 ID 会导致匹配和更新操作混乱 | **代码层面**：`ConnectorRepository` 在添加/更新时验证 ID 唯一性，重复时抛出 `ConnectorDuplicateError` |
@@ -236,7 +236,7 @@ P_world = T_place × T_axis × T_norm × T_connector × P_connector_local
 |------|------|------|
 | `T_connector` | Connector frame → Asset local | `Translate(local_position) × Rotate(local_rotation_deg)` |
 | `T_norm` | Asset local → Normalized asset local | Manifest `approved_normalization_transform` |
-| `T_axis` | 分析坐标系(+Z up) → Godot坐标系(+Y up) | 固定旋转：绕 X 轴 -90°（Y→Z, Z→-Y） |
+| `T_axis` | 分析坐标系(+Z up) → Godot坐标系(+Y up) | 固定旋转：绕 X 轴 -90°（Z→Y, Y→-Z） |
 | `T_place` | Godot asset local → Godot world | Recipe placement（position + rotation + scale） |
 
 > **注意**：`T_axis` 是坐标系转换矩阵，不是资产的属性变换。Godot 导入 glTF 时自动处理此转换（glTF 源文件 +Y up → Godot +Y up），但 Manifest bounds 和 Connector 数据在分析坐标系（+Z up）中，因此从 Manifest 数据到 Godot 世界坐标需要显式应用 `T_axis`。
@@ -250,15 +250,17 @@ P_world = T_place × T_axis × T_norm × T_connector × P_connector_local
 ```python
 # GLB 源文件坐标系: +Y up, -Z forward
 # geometry_analyzer.py 将 Mesh 顶点从源文件坐标系变换到分析坐标系(+Z up):
-#   source_to_analysis = Rotate(-90° around X)  # Y→Z, Z→-Y
+#   source_to_analysis = Rotate(+90° around X)  # Y→Z, Z→-Y
+# 验证: R_x(+90°) × [0,1,0]^T = [0,0,1]^T (Y→Z ✓)
+#       R_x(+90°) × [0,0,1]^T = [0,-1,0]^T (Z→-Y ✓)
 
 # 墙体 Mesh 顶点 (源文件坐标系): 墙体长 4m, 高 3m, 厚 0.25m
 # 左端面中心 (源文件): [-2.0, 1.5, 0.0]
-# 变换到分析坐标系: [-2.0, 0.0, 1.5]  (Y→Z, Z→-Y)
+# 变换到分析坐标系: R_x(+90°) × [-2.0, 1.5, 0.0]^T = [-2.0, 0.0, 1.5]  (Y→Z, Z→-Y)
 
 # Connector "left_edge" 在 Asset local (分析坐标系) 中:
-connector.local_position = [-2.0, 0.0, 1.5]  # +Z up
-connector.local_rotation_deg = [0.0, -90.0, 0.0]  # -Z 指向 -X (向外)
+connector.local_position = [-2.0, 0.0, 1.5]  # +Z up: X=长度, Y=厚度, Z=高度
+connector.local_rotation_deg = [0.0, 90.0, 0.0]  # -Z 指向 -X (向外), 见 D.5 验证
 ```
 
 **步骤 2 — Manifest 存储**：
@@ -269,7 +271,7 @@ connector.local_rotation_deg = [0.0, -90.0, 0.0]  # -Z 指向 -X (向外)
     "connector_id": "left_edge",
     "type": "wall_edge",
     "local_position": [-2.0, 0.0, 1.5],
-    "local_rotation_deg": [0.0, -90.0, 0.0]
+    "local_rotation_deg": [0.0, 90.0, 0.0]
   }],
   "analysis": {
     "bounds": {
@@ -464,8 +466,8 @@ def solve_placement_transform(
 | 资产类型 | 推断规则 | 输入数据 |
 |----------|----------|----------|
 | 墙体（wall） | 左右端面中心 = bounds.min/max 的 X 方向中点 | bounds.dimensions, classification.subcategory |
-| 墙体（wall） | 顶部中心 = bounds.max.y | bounds |
-| 墙体（wall） | 底部中心 = bounds.min.y | bounds |
+| 墙体（wall） | 顶部中心 = bounds.max.z（+Z up，Z 为竖直轴） | bounds |
+| 墙体（wall） | 底部中心 = bounds.min.z（+Z up，Z 为竖直轴） | bounds |
 | 地板（floor） | 四条边缘中点 | bounds.dimensions |
 | 屋顶（roof） | 底部边缘 | bounds |
 
@@ -478,15 +480,22 @@ def solve_placement_transform(
   "connector_rules": {
     "wall": {
       "wall_edge": {
-        "left": {"position_offset": ["min_x", "mid_y", "mid_z"], "rotation": [0, -90, 0]},
-        "right": {"position_offset": ["max_x", "mid_y", "mid_z"], "rotation": [0, 90, 0]}
+        "left": {"position_offset": ["min_x", "mid_y", "mid_z"], "rotation": [0, 90, 0]},
+        "right": {"position_offset": ["max_x", "mid_y", "mid_z"], "rotation": [0, -90, 0]}
       },
-      "wall_top": {"position_offset": ["mid_x", "max_y", "mid_z"], "rotation": [0, 0, 0]},
-      "wall_bottom": {"position_offset": ["mid_x", "min_y", "mid_z"], "rotation": [180, 0, 0]}
+      "wall_top": {"position_offset": ["mid_x", "mid_y", "max_z"], "rotation": [180, 0, 0]},
+      "wall_bottom": {"position_offset": ["mid_x", "mid_y", "min_z"], "rotation": [0, 0, 0]}
     }
   }
 }
 ```
+
+> **坐标轴说明**（分析坐标系 +Z up）：X=长度方向，Y=厚度方向，Z=高度方向（竖直）。
+> **旋转验证**：
+> - wall_edge left: R_y(+90°) × [0,0,-1]^T = [-1,0,0]^T → 法线朝 -X（向外）✓
+> - wall_edge right: R_y(-90°) × [0,0,-1]^T = [1,0,0]^T → 法线朝 +X（向外）✓
+> - wall_top: R_x(180°) × [0,0,-1]^T = [0,0,1]^T → 法线朝 +Z（向上）✓
+> - wall_bottom: R_x(0°) × [0,0,-1]^T = [0,0,-1]^T → 法线朝 -Z（向下）✓
 
 #### C. AI 辅助识别（可扩展，MVP 不实现）
 
@@ -579,13 +588,30 @@ if dot > -math.cos(math.radians(angle_tolerance_deg)):
 
 ### F.4 尺寸兼容判断
 
+**处理规则**：profile 为 None 或空时跳过尺寸检查。profile 中某个维度字段缺失时，跳过该维度的检查（不因缺少字段而拒绝，也不产生 KeyError）。
+
 ```python
-if connector_a.profile and connector_b.profile:
-    for dim_name in ["width_m", "height_m", "depth_m"]:
-        diff = abs(connector_a.profile[dim_name] - connector_b.profile[dim_name])
+DIM_NAMES = ["width_m", "height_m", "depth_m"]
+
+def check_size_compatibility(connector_a, connector_b, size_tolerance):
+    # 任一 profile 为 None 或空 → 跳过尺寸检查
+    if not connector_a.profile or not connector_b.profile:
+        return Compatible  # 无 profile 数据，不因缺少而拒绝
+    
+    for dim_name in DIM_NAMES:
+        val_a = connector_a.profile.get(dim_name)
+        val_b = connector_b.profile.get(dim_name)
+        # 任一维度缺失 → 跳过该维度
+        if val_a is None or val_b is None:
+            continue
+        diff = abs(val_a - val_b)
         if diff > size_tolerance:
             return Incompatible(f"Size mismatch: {dim_name} diff={diff}")
+    
+    return Compatible
 ```
+
+> **注意**：Compatibility 和 Matching Score 使用一致的尺寸处理规则：缺失字段跳过，不拒绝也不报错。Matching Score 中尺寸匹配度维度对缺失字段按中性分处理。
 
 ### F.5 标签兼容判断
 
@@ -688,21 +714,40 @@ if connector_a.compatibility_tags and connector_b.compatibility_tags:
 
 ### G.3 推荐 Transform 计算
 
-给定资产 A 已放置（world_transform_a），计算资产 B 的 placement transform 使得 source Connector 与 target Connector 对齐：
+给定资产 A 已放置（world_transform_a），计算资产 B 的 placement transform 使得 source Connector 与 target Connector 对齐。
+
+**此步骤调用 D.5 的 `solve_placement_transform` 完整求解器**，该求解器同时计算位置和旋转，确保法线反向和上方向对齐。
 
 ```python
-# source Connector 在资产 A 局部空间中的位置
-source_local_pos = connector_a.local_position
-# source Connector 在世界空间中的位置
-source_world_pos = world_transform_a * source_local_pos
+# 列向量约定，右乘: P_world = T × P_local
+# 资产 A 的世界变换 = T_place_a × T_axis × T_norm_a (Godot 坐标系)
 
-# target Connector 在资产 B 局部空间中的位置
-target_local_pos = connector_b.local_position
+# Step 1: 计算 source Connector 在世界空间中的 frame
+T_conn_a = Translate(connector_a.local_position) × Rotate(connector_a.local_rotation_deg)
+source_frame_world = world_transform_a × T_conn_a
+source_pos = source_frame_world.translation
+source_normal = source_frame_world.basis.col[2] * (-1)  # -Z 方向
+source_up = source_frame_world.basis.col[1]              # +Y 方向
 
-# 资产 B 的 placement transform 使得 target Connector 世界位置 = source Connector 世界位置
-# target_world_pos = placement_b * target_local_pos = source_world_pos
-# placement_b.position = source_world_pos - placement_b.rotation * target_local_pos
+# Step 2: 计算 target Connector 在资产 B 局部空间中的 frame
+T_conn_b = Translate(connector_b.local_position) × Rotate(connector_b.local_rotation_deg)
+
+# Step 3: 调用 D.5 旋转求解算法
+# 求解资产 B 的旋转 R_b，使得:
+#   R_b × target_normal_local = -source_normal  (法线反向)
+#   R_b × target_up_local ≈ source_up           (上方向对齐)
+# 详见 D.5 完整伪代码
+
+# Step 4: 计算资产 B 的位置
+# source_pos = P_b + R_b × target_pos_local
+# P_b = source_pos - R_b × target_pos_local
+
+# Step 5: 组合资产 B 的 placement transform
+# placement_b = Translate(P_b) × Rotate(R_b)
+# 返回 placement_b（在 Godot 坐标系中）
 ```
+
+> **重要**：G.3 不自行计算 Transform，而是委托 D.5 的 `solve_placement_transform` 函数。D.5 求解器同时处理位置对齐和旋转对齐（法线反向 + 上方向对齐），确保完整的 Connector Frame Transform。旧版仅计算位置的公式已废弃。
 
 ### G.4 确定性保证
 
@@ -1107,7 +1152,7 @@ Phase 4 的 Matching Engine 输出的 `recommended_transform` 可直接用于 Ph
 | M9 | 不增加 wall_corner 类型 | ✅ 已明确 | C.2：墙角建模为包含多个 wall_edge 的普通资产 |
 | M10 | wall_edge 兼容目标修正（去掉 wall_corner） | ✅ 已明确 | C.2 类型枚举表已修正 |
 | **Schema 数据一致性** | | | |
-| M11 | profile.depth_m exclusiveMinimum → minimum | ✅ 已明确，待 Schema 修改 | C.6 S1：代码层面先允许 depth_m=0，Schema 后续修改 |
+| M11 | profile.depth_m exclusiveMinimum → minimum | ✅ 已明确，待 Schema 修改 | C.6 S1：MVP 阶段严格遵循现有 Schema（depth_m>0），C.1 示例已改为 0.25；后续 Schema 改为 minimum:0 后支持 depth_m=0 |
 | M12 | occupied 不是静态 Connector 属性 | ✅ 已明确 | C.6 S3：Schema 中无 occupied 字段（正确），运行时动态管理 |
 | M13 | Connector ID 单资产内唯一性 | ✅ 已明确，需实现验证 | C.6 S4：代码层面 ConnectorRepository 验证 |
 | M14 | 空 profile 的处理规则 | ✅ 已明确 | C.6 S5：profile=None 跳过尺寸检查 |
@@ -1129,8 +1174,24 @@ Phase 4 的 Matching Engine 输出的 `recommended_transform` 可直接用于 Ph
 | M27 | GLTF extras 解析 | ❌ 暂不支持 | Task 2 可延期 P2（J.2 Task 2） |
 | M28 | 多对一连接规则（一个墙角连接两面墙） | ❌ 暂不支持 | Task 4 可延期 P1（J.2 Task 4）；墙角资产通过多个 wall_edge Connector 实现，但 Matching Engine MVP 不支持单次匹配多对 |
 | M29 | Schema 文件修改 | ❌ 暂不支持 | C.6：Phase 4 开发时不修改 Schema 文件，Task 1 开发后统一提交 |
+| **本轮修订新增** | | | |
+| M30 | D.3 坐标转换符号验证 | ✅ 已明确 | source_to_analysis = R_x(+90°)（Y→Z, Z→-Y）；T_axis = R_x(-90°)（Z→Y, Y→-Z）。附向量验证 |
+| M31 | E.1 几何推断坐标轴修正 | ✅ 已明确 | 分析坐标系 +Z up：wall_top/bottom 使用 Z 轴（非 Y 轴）；wall_edge 旋转修正并附验证 |
+| M32 | C.1 depth_m 示例与 Schema 冲突解决 | ✅ 已明确 | C.1 示例改为 depth_m=0.25（遵循 exclusiveMinimum:0）；MVP 不接受 depth_m=0 |
+| M33 | G.3 调用 D.5 Transform Solver | ✅ 已明确 | G.3 不自行计算，委托 D.5 solve_placement_transform 完整求解（位置+旋转） |
+| M34 | F.4 部分 profile 缺失字段处理 | ✅ 已明确 | 使用 .get() 避免 KeyError；缺失字段跳过该维度检查；Compatibility 和 Score 一致 |
 
-**结论**：所有 7 个核心技术问题已明确解决（M1-M22），暂不支持项有明确原因（M23-M29）。Task 1 可以开始开发。
+**结论**：所有核心技术问题已明确解决（M1-M34），暂不支持项有明确原因（M23-M29）。Task 1 可以开始开发。
+
+### M.1 实现阶段验证事项
+
+以下事项在文档层面已登记，留到具体 Task 实现阶段验证和决策：
+
+| 编号 | 事项 | 关联章节 | 说明 |
+|------|------|----------|------|
+| V1 | D.5 不应假定普通 Python 环境可直接导入 Blender `mathutils` | D.5 | D.5 伪代码使用 `from mathutils import Matrix, Vector`，但 Phase 4 Python 代码运行在纯 Python 环境（非 Blender 内部）。实现时需替换为 NumPy 或纯 Python 矩阵/四元数实现 |
+| V2 | Task 4 实现时选择 NumPy 或纯 Python 矩阵/四元数方案 | D.5, G.3 | 两种方案：(a) NumPy — 依赖 numpy 库，矩阵运算简洁高效；(b) 纯 Python — 无外部依赖，自行实现 3×3 矩阵和四元数运算。Task 4 开发时根据项目依赖策略选择 |
+| V3 | 非均匀缩放下的法线变换规则 | D.4, F.3 | 非均匀缩放时，法线变换需要使用 inverse-transpose 矩阵（`(M^{-1})^T`），而非直接使用 basis 矩阵。MVP 阶段：检测到非均匀缩放时报告 Warning；如需支持，必须显式实现 inverse-transpose 变换，不能产生错误匹配结果 |
 
 ---
 
