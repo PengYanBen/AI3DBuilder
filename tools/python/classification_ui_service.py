@@ -277,14 +277,17 @@ class ClassificationUIService:
         # 检查恢复标记文件（ManifestRecoveryError 后的未完成操作）
         from recovery_pending import get_recovery_pending
         from recovery_pending import RecoveryPendingCorruptedError
+
+        recovery_info = None
+        recovery_corrupted = False
+        recovery_corrupted_error = ""
         try:
             recovery_info = get_recovery_pending(
                 os.path.join(self.project_root, "data"), asset_key
             )
         except RecoveryPendingCorruptedError as e:
-            recovery_info = None
-            result["recovery_corrupted"] = True
-            result["recovery_corrupted_error"] = str(e)
+            recovery_corrupted = True
+            recovery_corrupted_error = str(e)
 
         result = {
             "asset_id": asset_id,
@@ -294,6 +297,10 @@ class ClassificationUIService:
             "decisions": decision_list,
             "events": event_list,
         }
+
+        if recovery_corrupted:
+            result["recovery_corrupted"] = True
+            result["recovery_corrupted_error"] = recovery_corrupted_error
 
         if recovery_info:
             result["recovery_pending"] = True
@@ -527,15 +534,26 @@ class ClassificationUIService:
                     manifest_path = os.path.join(
                         self.manifest_repo.crud.manifest_dir, f"{asset_id}.json"
                     )
-                    create_recovery_pending(
-                        os.path.join(self.project_root, "data"),
-                        asset_key,
-                        asset_id,
-                        manifest_path,
-                        previous_classification,
-                        new_classification,
-                        exc,
-                    )
+                    try:
+                        create_recovery_pending(
+                            os.path.join(self.project_root, "data"),
+                            asset_key,
+                            asset_id,
+                            manifest_path,
+                            previous_classification,
+                            new_classification,
+                            exc,
+                        )
+                    except Exception as marker_err:
+                        # 标记创建失败：Manifest 已是新值但无恢复标记
+                        # 数据处于未完成恢复状态，无法通过 Reconcile 自动恢复
+                        # 保留原始 ManifestRecoveryError 和标记创建错误
+                        raise _RecoveryMarkerCreationError(
+                            original_error=exc,
+                            marker_error=marker_err,
+                            asset_id=asset_id,
+                            asset_key=asset_key,
+                        ) from marker_err
                     raise
                 # 其他异常：回滚 Decision 和 Candidate
                 self._rollback_decision(asset_key, decision.decision_id)
@@ -780,6 +798,37 @@ class _ConflictError(Exception):
     def __init__(self, message: str, details: dict = None):
         super().__init__(message)
         self.details = details or {}
+
+
+class _RecoveryMarkerCreationError(Exception):
+    """
+    恢复标记创建失败异常。
+
+    ManifestRecoveryError 发生后，尝试创建恢复标记文件也失败时抛出。
+    包含原始 ManifestRecoveryError 和标记创建错误。
+    数据处于未完成恢复状态：Manifest 已是新值，SQLite assets 未同步，
+    且无恢复标记文件可供 Reconcile 自动发现。
+    """
+
+    def __init__(
+        self,
+        original_error: Exception,
+        marker_error: Exception,
+        asset_id: str,
+        asset_key: str,
+    ):
+        self.original_error = original_error
+        self.marker_error = marker_error
+        self.asset_id = asset_id
+        self.asset_key = asset_key
+        super().__init__(
+            f"Recovery marker creation failed for asset {asset_id} "
+            f"(asset_key={asset_key}). "
+            f"Manifest is updated but SQLite assets is NOT synced. "
+            f"No recovery marker exists for Reconcile to discover. "
+            f"Original error: {original_error}. "
+            f"Marker creation error: {marker_error}"
+        )
 
 
 # ============================================================================

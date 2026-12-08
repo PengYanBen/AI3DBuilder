@@ -765,14 +765,8 @@ class ClassificationHistoryRepository:
                 try:
                     record = load_manifest(manifest_path)
 
-                    # Task 4: Manifest 结构和身份验证
-                    if not isinstance(record, dict):
-                        recovery_failed += 1
-                        continue
-
-                    if not record.get("asset_id"):
-                        recovery_failed += 1
-                        continue
+                    # 完整 Manifest 结构验证
+                    validate_manifest_record(record)
 
                     # 验证 asset_id 与 Recovery Pending 中的一致
                     if record["asset_id"] != expected_asset_id:
@@ -780,12 +774,29 @@ class ClassificationHistoryRepository:
                         continue
 
                     classification = record.get("classification", {})
-                    if not isinstance(classification, dict):
+
+                    # 验证需要同步到 SQLite 的字段类型
+                    # 不使用默认值掩盖结构错误
+                    str_fields = ["category", "subcategory", "role",
+                                  "facade_orientation"]
+                    for field_name in str_fields:
+                        val = classification.get(field_name)
+                        if not isinstance(val, str):
+                            recovery_failed += 1
+                            continue
+
+                    # confidence 必须为数值且在合法范围
+                    confidence = classification.get("confidence")
+                    if not isinstance(confidence, (int, float)):
+                        recovery_failed += 1
+                        continue
+                    if not (0.0 <= confidence <= 1.0):
                         recovery_failed += 1
                         continue
 
-                    # 验证需要同步的字段类型
-                    if not isinstance(classification.get("category", ""), str):
+                    # needs_review 必须为 bool
+                    needs_review = classification.get("needs_review")
+                    if not isinstance(needs_review, bool):
                         recovery_failed += 1
                         continue
 
@@ -798,16 +809,12 @@ class ClassificationHistoryRepository:
                             "confidence = ?, needs_review = ? "
                             "WHERE asset_id = ?",
                             (
-                                classification.get("category", "other"),
-                                classification.get("subcategory", "unknown"),
-                                classification.get("role", "none"),
-                                classification.get(
-                                    "facade_orientation", "unknown"
-                                ),
-                                classification.get("confidence", 0.0),
-                                1 if classification.get(
-                                    "needs_review", True
-                                ) else 0,
+                                classification["category"],
+                                classification["subcategory"],
+                                classification["role"],
+                                classification["facade_orientation"],
+                                confidence,
+                                1 if needs_review else 0,
                                 record["asset_id"],
                             ),
                         )

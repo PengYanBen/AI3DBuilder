@@ -82,13 +82,54 @@ def create_recovery_pending(
     return recovery_file
 
 
+def _validate_recovery_pending_structure(data, file_path: str, asset_key: str) -> Dict:
+    """
+    验证 Recovery Pending 数据的结构。
+
+    JSON 解析成功后调用，验证必需字段存在且类型正确。
+
+    Raises:
+        RecoveryPendingCorruptedError: 如果结构验证失败。
+    """
+    if not isinstance(data, dict):
+        raise RecoveryPendingCorruptedError(
+            file_path, asset_key,
+            f"Expected dict, got {type(data).__name__}"
+        )
+
+    required_fields = {
+        "asset_key": str,
+        "asset_id": str,
+        "manifest_path": str,
+        "old_classification": dict,
+        "new_classification": dict,
+        "error": str,
+        "created_at": str,
+    }
+
+    for field, expected_type in required_fields.items():
+        if field not in data:
+            raise RecoveryPendingCorruptedError(
+                file_path, asset_key,
+                f"Missing required field: {field}"
+            )
+        if not isinstance(data[field], expected_type):
+            raise RecoveryPendingCorruptedError(
+                file_path, asset_key,
+                f"Field '{field}' expected {expected_type.__name__}, "
+                f"got {type(data[field]).__name__}"
+            )
+
+    return data
+
+
 def get_recovery_pending(data_dir: str, asset_key: str) -> Optional[Dict]:
     """
     读取恢复标记文件。
 
     Returns:
         恢复信息字典，如果不存在则返回 None。
-        如果文件损坏则抛出 RecoveryPendingCorruptedError。
+        如果文件损坏（JSON 语法错误或结构不合法）则抛出 RecoveryPendingCorruptedError。
     """
     recovery_dir = _get_recovery_dir(data_dir)
     recovery_file = os.path.join(recovery_dir, f"{asset_key}.json")
@@ -98,11 +139,16 @@ def get_recovery_pending(data_dir: str, asset_key: str) -> Optional[Dict]:
 
     try:
         with open(recovery_file, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
     except (json.JSONDecodeError, IOError) as e:
         raise RecoveryPendingCorruptedError(
-            recovery_file, asset_key, str(e)
+            recovery_file, asset_key, f"JSON syntax error: {e}"
         ) from e
+
+    # 结构验证
+    _validate_recovery_pending_structure(data, recovery_file, asset_key)
+
+    return data
 
 
 def delete_recovery_pending(data_dir: str, asset_key: str) -> bool:
@@ -149,12 +195,21 @@ def get_all_recovery_pending(
         asset_key_from_name = filename[:-5]
         try:
             with open(path, "r", encoding="utf-8") as f:
-                valid_list.append(json.load(f))
+                data = json.load(f)
+            # 结构验证
+            _validate_recovery_pending_structure(data, path, asset_key_from_name)
+            valid_list.append(data)
         except (json.JSONDecodeError, IOError) as e:
             corrupted_list.append({
                 "file_path": path,
                 "asset_key": asset_key_from_name,
-                "error": str(e),
+                "error": f"JSON syntax error: {e}",
+            })
+        except RecoveryPendingCorruptedError as e:
+            corrupted_list.append({
+                "file_path": path,
+                "asset_key": asset_key_from_name,
+                "error": f"Structure error: {e.error}",
             })
 
     return valid_list, corrupted_list

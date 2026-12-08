@@ -86,6 +86,10 @@ Copy `data/config_template.json` to `data/config.json` and modify as needed. The
 
 ## Current Phase
 
-**Phase 0: Repository Bootstrap** — Complete
+**Phase 3: Hybrid Classification and Human Correction** — In Progress
 
-Project structure, plugin skeleton, configuration system, and smoke test are in place. See `docs/DEVELOPMENT_PLAN.md` for the full roadmap.
+Phase 0 (Repository Bootstrap) and Phase 1 (Scanner and Deterministic Analyzer) are complete.
+Phase 2A (Manifest Repository) and Phase 2B (Asset Browser GUI) are complete.
+Phase 3 Task 7 (Classification UI Service) Step 3-4.2.2 (Cross-module consistency) is complete with 68 tests passing.
+
+See `docs/DEVELOPMENT_PLAN.md` for the full roadmap and `docs/DEVELOPMENT_POLICY.md` for quality management standards.
