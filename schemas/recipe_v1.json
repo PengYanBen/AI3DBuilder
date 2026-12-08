@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/ai3d/schemas/recipe_v1.json",
+  "title": "AI 3D Environment Builder Recipe V1",
+  "description": "Versioned recipe for composing scenes from modular assets via Connector matching.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "recipe_id",
+    "display_name",
+    "coordinate_frame",
+    "modules"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "recipe_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+    },
+    "display_name": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "building",
+        "interior",
+        "exterior",
+        "landscape",
+        "infrastructure",
+        "custom"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "coordinate_frame": {
+      "type": "string",
+      "enum": [
+        "godot_y_up_meters"
+      ]
+    },
+    "root_module_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "footprint_m": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "floor_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "floor_height_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/module_entry"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/constraint"
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "material_overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module_id",
+          "slot_index",
+          "material_resource_path"
+        ],
+        "properties": {
+          "module_id": { "type": "string" },
+          "slot_index": { "type": "integer", "minimum": 0 },
+          "material_resource_path": { "type": "string" }
+        }
+      }
+    },
+    "collision_policy": {
+      "type": "string",
+      "enum": [
+        "none",
+        "from_source",
+        "generated",
+        "mixed"
+      ]
+    },
+    "validation_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "module_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_id",
+        "asset_id",
+        "placement",
+        "role"
+      ],
+      "properties": {
+        "module_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "asset_id": {
+          "type": "string",
+          "minLength": 8
+        },
+        "placement": {
+          "$ref": "#/$defs/placement"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "wall",
+            "wall_corner",
+            "door",
+            "window",
+            "floor",
+            "foundation",
+            "roof",
+            "column",
+            "stairs",
+            "prop",
+            "other"
+          ]
+        },
+        "connector_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connector_constraint"
+          }
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "connector_attach"
+          ]
+        },
+        "position_m": {
+          "$ref": "#/$defs/vector3"
+        },
+        "rotation_deg": {
+          "$ref": "#/$defs/vector3"
+        },
+        "scale": {
+          "$ref": "#/$defs/positive_vector3"
+        },
+        "target_connector_id": {
+          "type": "string"
+        },
+        "source_connector_id": {
+          "type": "string"
+        }
+      }
+    },
+    "connector_constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_connector_id",
+        "target_module_id",
+        "target_connector_id"
+      ],
+      "properties": {
+        "source_connector_id": { "type": "string" },
+        "target_module_id": { "type": "string" },
+        "target_connector_id": { "type": "string" }
+      }
+    },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "description"
+      ],
+      "properties": {
+        "type": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "vector3": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "positive_vector3": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}
