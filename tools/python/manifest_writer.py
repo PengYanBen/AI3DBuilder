@@ -6,6 +6,7 @@ P1.6 Asset Manifest - 严格遵守 schemas/asset_manifest_v1.json
 
 import hashlib
 import json
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -274,9 +275,28 @@ def validate_manifest_record(record: Dict) -> bool:
         connectors = record["connectors"]
         if not isinstance(connectors, list):
             raise ManifestError("connectors must be an array")
+        # Connector 字段定义（与 $defs.connector 对齐）
+        _conn_allowed_keys = {
+            "connector_id", "type", "local_position", "local_rotation_deg",
+            "provenance", "confidence", "review_status",
+            "compatibility_tags", "profile", "notes",
+        }
+        _conn_valid_types = {"wall_edge", "wall_top", "wall_bottom",
+                             "door_opening", "window_opening", "floor_edge",
+                             "roof_edge", "road_edge", "generic_attach"}
+        _conn_valid_provenances = {"manual", "rule_generated", "ai_suggested"}
+        _conn_valid_review_statuses = {"unreviewed", "needs_review",
+                                       "approved", "rejected"}
+        _conn_valid_profile_keys = {"width_m", "height_m", "depth_m"}
         for i, conn in enumerate(connectors):
             if not isinstance(conn, dict):
                 raise ManifestError(f"connectors[{i}] must be an object")
+            # additionalProperties: false
+            unknown = set(conn.keys()) - _conn_allowed_keys
+            if unknown:
+                raise ManifestError(
+                    f"connectors[{i}] unknown fields: {sorted(unknown)}"
+                )
             # required 字段
             for req_field in ["connector_id", "type", "local_position",
                               "local_rotation_deg", "provenance", "confidence",
@@ -286,29 +306,31 @@ def validate_manifest_record(record: Dict) -> bool:
                         f"connectors[{i}] missing required field: {req_field}"
                     )
             # type 枚举
-            valid_types = {"wall_edge", "wall_top", "wall_bottom",
-                           "door_opening", "window_opening", "floor_edge",
-                           "roof_edge", "road_edge", "generic_attach"}
-            if conn["type"] not in valid_types:
+            if conn["type"] not in _conn_valid_types:
                 raise ManifestError(
                     f"connectors[{i}] invalid type: {conn['type']}"
                 )
             # provenance 枚举
-            valid_provenances = {"manual", "rule_generated", "ai_suggested"}
-            if conn["provenance"] not in valid_provenances:
+            if conn["provenance"] not in _conn_valid_provenances:
                 raise ManifestError(
                     f"connectors[{i}] invalid provenance: {conn['provenance']}"
                 )
             # review_status 枚举
-            valid_review_statuses = {"unreviewed", "needs_review",
-                                     "approved", "rejected"}
-            if conn["review_status"] not in valid_review_statuses:
+            if conn["review_status"] not in _conn_valid_review_statuses:
                 raise ManifestError(
                     f"connectors[{i}] invalid review_status: {conn['review_status']}"
                 )
-            # confidence 范围
+            # confidence — 拒绝 bool/NaN/Infinity + 范围 [0,1]
             conf = conn["confidence"]
-            if not isinstance(conf, (int, float)) or conf < 0 or conf > 1:
+            if isinstance(conf, bool) or not isinstance(conf, (int, float)):
+                raise ManifestError(
+                    f"connectors[{i}] confidence must be number, got: {conf}"
+                )
+            if isinstance(conf, float) and not math.isfinite(conf):
+                raise ManifestError(
+                    f"connectors[{i}] confidence must be finite, got: {conf}"
+                )
+            if conf < 0 or conf > 1:
                 raise ManifestError(
                     f"connectors[{i}] confidence must be 0-1, got: {conf}"
                 )
@@ -318,12 +340,75 @@ def validate_manifest_record(record: Dict) -> bool:
                 raise ManifestError(
                     f"connectors[{i}] connector_id must be 1-100 chars"
                 )
-            # local_position / local_rotation_deg 必须是 3 元素数组
+            # local_position / local_rotation_deg — 3 元素数组 + 元素是 number
             for vec_field in ["local_position", "local_rotation_deg"]:
                 vec = conn[vec_field]
                 if not isinstance(vec, list) or len(vec) != 3:
                     raise ManifestError(
                         f"connectors[{i}] {vec_field} must be array of 3 numbers"
+                    )
+                for v in vec:
+                    if isinstance(v, bool) or not isinstance(v, (int, float)):
+                        raise ManifestError(
+                            f"connectors[{i}] {vec_field} elements must be numbers"
+                        )
+                    if isinstance(v, float) and not math.isfinite(v):
+                        raise ManifestError(
+                            f"connectors[{i}] {vec_field} elements must be finite"
+                        )
+            # compatibility_tags（可选）— array of unique strings
+            tags = conn.get("compatibility_tags")
+            if tags is not None:
+                if not isinstance(tags, list):
+                    raise ManifestError(
+                        f"connectors[{i}] compatibility_tags must be array"
+                    )
+                for t in tags:
+                    if not isinstance(t, str):
+                        raise ManifestError(
+                            f"connectors[{i}] compatibility_tags elements must be strings"
+                        )
+                if len(tags) != len(set(tags)):
+                    raise ManifestError(
+                        f"connectors[{i}] compatibility_tags must be unique"
+                    )
+            # profile（可选）— additionalProperties:false + exclusiveMinimum:0
+            profile = conn.get("profile")
+            if profile is not None:
+                if not isinstance(profile, dict):
+                    raise ManifestError(
+                        f"connectors[{i}] profile must be object"
+                    )
+                unknown_profile = set(profile.keys()) - _conn_valid_profile_keys
+                if unknown_profile:
+                    raise ManifestError(
+                        f"connectors[{i}] profile unknown keys: {sorted(unknown_profile)}"
+                    )
+                for pk in _conn_valid_profile_keys:
+                    if pk in profile:
+                        pv = profile[pk]
+                        if isinstance(pv, bool) or not isinstance(pv, (int, float)):
+                            raise ManifestError(
+                                f"connectors[{i}] profile.{pk} must be number"
+                            )
+                        if isinstance(pv, float) and not math.isfinite(pv):
+                            raise ManifestError(
+                                f"connectors[{i}] profile.{pk} must be finite"
+                            )
+                        if pv <= 0:
+                            raise ManifestError(
+                                f"connectors[{i}] profile.{pk} must be > 0"
+                            )
+            # notes（可选）— maxLength 1000
+            notes = conn.get("notes")
+            if notes is not None:
+                if not isinstance(notes, str):
+                    raise ManifestError(
+                        f"connectors[{i}] notes must be string"
+                    )
+                if len(notes) > 1000:
+                    raise ManifestError(
+                        f"connectors[{i}] notes must be <= 1000 chars"
                     )
 
     return True

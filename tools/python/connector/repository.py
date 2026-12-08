@@ -8,6 +8,7 @@ Manifest JSON 是权威源，SQLite 是搜索索引（Phase 4 Task 1 不扩展 S
 """
 
 import json
+import math
 import os
 from typing import Dict, List, Optional
 
@@ -24,6 +25,33 @@ from manifest_writer import load_manifest
 # ============================================================================
 # Connector 验证
 # ============================================================================
+
+def _validate_number(value, field_name: str) -> None:
+    """
+    验证值是合法 JSON Schema number（拒绝 bool、NaN、Infinity）。
+
+    JSON Schema type:number 不接受布尔值（Python 中 isinstance(True, int)
+    返回 True，需要显式排除），也不接受 NaN/Infinity（JSON 标准不支持）。
+
+    Raises:
+        ConnectorValidationError
+    """
+    if isinstance(value, bool):
+        raise ConnectorValidationError(
+            f"{field_name} must be number, got boolean: {value}",
+            field=field_name,
+        )
+    if not isinstance(value, (int, float)):
+        raise ConnectorValidationError(
+            f"{field_name} must be number, got: {value}",
+            field=field_name,
+        )
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ConnectorValidationError(
+            f"{field_name} must be finite number, got: {value}",
+            field=field_name,
+        )
+
 
 def validate_connector_data(data: Dict) -> None:
     """
@@ -95,11 +123,7 @@ def validate_connector_data(data: Dict) -> None:
             field="local_position",
         )
     for v in lp:
-        if not isinstance(v, (int, float)):
-            raise ConnectorValidationError(
-                f"local_position elements must be numbers, got: {v}",
-                field="local_position",
-            )
+        _validate_number(v, "local_position")
 
     # local_rotation_deg — Schema 仅要求 array of 3 numbers，无范围限制
     lr = data["local_rotation_deg"]
@@ -109,11 +133,7 @@ def validate_connector_data(data: Dict) -> None:
             field="local_rotation_deg",
         )
     for v in lr:
-        if not isinstance(v, (int, float)):
-            raise ConnectorValidationError(
-                f"local_rotation_deg elements must be numbers, got: {v}",
-                field="local_rotation_deg",
-            )
+        _validate_number(v, "local_rotation_deg")
 
     # provenance
     if data["provenance"] not in Provenance.ALL:
@@ -124,7 +144,8 @@ def validate_connector_data(data: Dict) -> None:
 
     # confidence
     conf = data["confidence"]
-    if not isinstance(conf, (int, float)) or conf < 0 or conf > 1:
+    _validate_number(conf, "confidence")
+    if conf < 0 or conf > 1:
         raise ConnectorValidationError(
             f"confidence must be 0.0-1.0, got: {conf}",
             field="confidence",
@@ -175,11 +196,7 @@ def validate_connector_data(data: Dict) -> None:
         for key in valid_profile_keys:
             if key in profile:
                 val = profile[key]
-                if not isinstance(val, (int, float)):
-                    raise ConnectorValidationError(
-                        f"profile.{key} must be number, got: {val}",
-                        field=f"profile.{key}",
-                    )
+                _validate_number(val, f"profile.{key}")
                 # Schema: exclusiveMinimum 0 — MVP 严格遵循
                 if val <= 0:
                     raise ConnectorValidationError(
@@ -394,6 +411,17 @@ class ConnectorRepository:
                 f"External JSON must be object, got: {type(data).__name__}"
             )
 
+        # 拒绝未知顶层字段（与 connector_external_v1.json additionalProperties:false 一致）
+        allowed_top_keys = {"schema_version", "asset_id", "connectors"}
+        unknown_top = set(data.keys()) - allowed_top_keys
+        if unknown_top:
+            raise ConnectorValidationError(
+                f"Unknown top-level fields in external JSON: "
+                f"{sorted(unknown_top)}. Allowed: {sorted(allowed_top_keys)}",
+                field=sorted(unknown_top)[0],
+            )
+
+        # required 顶层字段
         required_keys = {"schema_version", "asset_id", "connectors"}
         for key in required_keys:
             if key not in data:
@@ -401,18 +429,36 @@ class ConnectorRepository:
                     f"External JSON missing required key: {key}", field=key
                 )
 
+        # schema_version
         if data["schema_version"] != "1.0":
             raise ConnectorValidationError(
                 f"Unsupported schema_version: {data['schema_version']}. Expected: 1.0",
                 field="schema_version",
             )
 
+        # asset_id — 类型和非空验证
+        asset_id = data["asset_id"]
+        if not isinstance(asset_id, str) or len(asset_id) < 1:
+            raise ConnectorValidationError(
+                f"asset_id must be non-empty string, got: '{asset_id}'",
+                field="asset_id",
+            )
+
+        # connectors — 必须是数组
         connectors = data["connectors"]
         if not isinstance(connectors, list):
             raise ConnectorValidationError(
                 f"connectors must be array, got: {type(connectors).__name__}",
                 field="connectors",
             )
+
+        # 拒绝非对象 Connector 数组元素
+        for i, conn in enumerate(connectors):
+            if not isinstance(conn, dict):
+                raise ConnectorValidationError(
+                    f"connectors[{i}] must be object, got: {type(conn).__name__}",
+                    field=f"connectors[{i}]",
+                )
 
         # 验证每个 Connector
         for conn in connectors:

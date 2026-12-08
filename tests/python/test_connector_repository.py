@@ -998,5 +998,490 @@ class TestSchemaCompatibilityRegression(unittest.TestCase):
         self.assertNotIn("connectors", record)
 
 
+class TestNumericValidationHardening(unittest.TestCase):
+    """
+    Task 1 — 数值验证加固：拒绝布尔值、NaN、Infinity。
+
+    JSON Schema type:number 不接受布尔值（Python isinstance(True, int) == True）
+    和 NaN/Infinity（JSON 标准不支持非有限数值）。
+    """
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="connector_numeric_")
+        self.manifest_dir = os.path.join(self.tmpdir, "manifests")
+        self.db_path = os.path.join(self.tmpdir, "test.db")
+        os.makedirs(self.manifest_dir, exist_ok=True)
+
+        self.repo = ManifestRepository(self.manifest_dir, self.db_path)
+        self.repo.init()
+
+        self.manifest = make_test_manifest()
+        self.asset_id = self.manifest["asset_id"]
+        self.repo.crud.create(self.manifest)
+
+        self.conn_repo = ConnectorRepository(self.repo)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    # ---- 布尔值被拒绝 ----
+
+    def test_h1_boolean_in_local_position_rejected(self):
+        """H1: local_position 中布尔值被拒绝"""
+        data = make_valid_connector_data()
+        data["local_position"] = [True, 0.0, 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("boolean", str(ctx.exception))
+
+    def test_h2_boolean_in_local_rotation_deg_rejected(self):
+        """H2: local_rotation_deg 中布尔值被拒绝"""
+        data = make_valid_connector_data()
+        data["local_rotation_deg"] = [0.0, False, 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("boolean", str(ctx.exception))
+
+    def test_h3_boolean_confidence_rejected(self):
+        """H3: confidence 为布尔值被拒绝"""
+        data = make_valid_connector_data()
+        data["confidence"] = True
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("boolean", str(ctx.exception))
+
+    def test_h4_boolean_in_profile_rejected(self):
+        """H4: profile 中布尔值被拒绝"""
+        data = make_valid_connector_data()
+        data["profile"]["width_m"] = True
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("boolean", str(ctx.exception))
+
+    # ---- NaN 被拒绝 ----
+
+    def test_h5_nan_in_local_position_rejected(self):
+        """H5: local_position 中 NaN 被拒绝"""
+        data = make_valid_connector_data()
+        data["local_position"] = [float("nan"), 0.0, 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h6_nan_in_local_rotation_deg_rejected(self):
+        """H6: local_rotation_deg 中 NaN 被拒绝"""
+        data = make_valid_connector_data()
+        data["local_rotation_deg"] = [0.0, float("nan"), 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h7_nan_confidence_rejected(self):
+        """H7: confidence 为 NaN 被拒绝"""
+        data = make_valid_connector_data()
+        data["confidence"] = float("nan")
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h8_nan_in_profile_rejected(self):
+        """H8: profile 中 NaN 被拒绝"""
+        data = make_valid_connector_data()
+        data["profile"]["height_m"] = float("nan")
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    # ---- Infinity 被拒绝 ----
+
+    def test_h9_infinity_in_local_position_rejected(self):
+        """H9: local_position 中 Infinity 被拒绝"""
+        data = make_valid_connector_data()
+        data["local_position"] = [float("inf"), 0.0, 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h10_infinity_in_local_rotation_deg_rejected(self):
+        """H10: local_rotation_deg 中 Infinity 被拒绝"""
+        data = make_valid_connector_data()
+        data["local_rotation_deg"] = [0.0, float("inf"), 0.0]
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h11_infinity_confidence_rejected(self):
+        """H11: confidence 为 Infinity 被拒绝"""
+        data = make_valid_connector_data()
+        data["confidence"] = float("inf")
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    def test_h12_neg_infinity_in_profile_rejected(self):
+        """H12: profile 中 -Infinity 被拒绝"""
+        data = make_valid_connector_data()
+        data["profile"]["depth_m"] = float("-inf")
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            validate_connector_data(data)
+        self.assertIn("finite", str(ctx.exception))
+
+    # ---- 合法数值仍然通过 ----
+
+    def test_h13_integer_values_accepted(self):
+        """H13: 整数值通过验证（int 是合法 number）"""
+        data = make_valid_connector_data()
+        data["local_position"] = [1, 2, 3]
+        data["local_rotation_deg"] = [0, 90, 0]
+        data["confidence"] = 1
+        validate_connector_data(data)  # 不抛异常即通过
+
+    def test_h14_float_zero_confidence_accepted(self):
+        """H14: confidence=0.0 通过验证（minimum:0 允许 0）"""
+        data = make_valid_connector_data()
+        data["confidence"] = 0.0
+        validate_connector_data(data)
+
+
+class TestExternalJSONErrorHandling(unittest.TestCase):
+    """
+    Task 2 — 外部 JSON 错误处理加固。
+    """
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="connector_ext_harden_")
+        self.manifest_dir = os.path.join(self.tmpdir, "manifests")
+        self.db_path = os.path.join(self.tmpdir, "test.db")
+        os.makedirs(self.manifest_dir, exist_ok=True)
+
+        self.repo = ManifestRepository(self.manifest_dir, self.db_path)
+        self.repo.init()
+
+        self.manifest = make_test_manifest()
+        self.asset_id = self.manifest["asset_id"]
+        self.repo.crud.create(self.manifest)
+
+        self.conn_repo = ConnectorRepository(self.repo)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def _write_ext_json(self, data, filename="test.connectors.json"):
+        """写入外部 JSON 文件并返回路径"""
+        path = os.path.join(self.tmpdir, filename)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return path
+
+    def test_h15_non_object_connector_element_rejected(self):
+        """H15: connectors 数组中非对象元素被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": ["not_an_object"],
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("must be object", str(ctx.exception))
+
+    def test_h16_non_object_connector_null_rejected(self):
+        """H16: connectors 数组中 null 元素被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": [None],
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("must be object", str(ctx.exception))
+
+    def test_h17_non_object_connector_number_rejected(self):
+        """H17: connectors 数组中数字元素被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": [42],
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("must be object", str(ctx.exception))
+
+    def test_h18_unknown_top_level_field_rejected(self):
+        """H18: 外部 JSON 中未知顶层字段被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": [],
+            "unknown_field": "bad",
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("Unknown top-level fields", str(ctx.exception))
+        self.assertIn("unknown_field", str(ctx.exception))
+
+    def test_h19_empty_asset_id_rejected(self):
+        """H19: 外部 JSON 中空 asset_id 被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": "",
+            "connectors": [],
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("asset_id", str(ctx.exception))
+
+    def test_h20_non_string_asset_id_rejected(self):
+        """H20: 外部 JSON 中非字符串 asset_id 被拒绝"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": 12345,
+            "connectors": [],
+        }
+        path = self._write_ext_json(ext_data)
+        with self.assertRaises(ConnectorValidationError) as ctx:
+            self.conn_repo.load_external_json(path)
+        self.assertIn("asset_id", str(ctx.exception))
+
+    def test_h21_valid_external_json_still_works(self):
+        """H21: 有效外部 JSON 仍然正常加载"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": [make_valid_connector_data("left_edge")],
+        }
+        path = self._write_ext_json(ext_data)
+        result = self.conn_repo.load_external_json(path)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["connector_id"], "left_edge")
+
+
+class TestManifestValidationHardening(unittest.TestCase):
+    """
+    Task 3 — Manifest 验证加固：validate_manifest_record 中 Connector 验证差距修复。
+    """
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="connector_manifest_harden_")
+        self.manifest_dir = os.path.join(self.tmpdir, "manifests")
+        self.db_path = os.path.join(self.tmpdir, "test.db")
+        os.makedirs(self.manifest_dir, exist_ok=True)
+
+        self.repo = ManifestRepository(self.manifest_dir, self.db_path)
+        self.repo.init()
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def test_h22_manifest_connector_additional_properties_rejected(self):
+        """H22: Manifest 中 connector 有未知字段被 validate_manifest_record 拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [0, 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": 0.5,
+                "review_status": "unreviewed",
+                "unknown_field": "bad",
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("unknown", str(ctx.exception).lower())
+
+    def test_h23_manifest_connector_profile_type_rejected(self):
+        """H23: Manifest 中 connector profile.type 被 validate_manifest_record 拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [0, 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": 0.5,
+                "review_status": "unreviewed",
+                "profile": {"width_m": 1.0, "type": "rectangular"},
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("profile", str(ctx.exception).lower())
+
+    def test_h24_manifest_connector_boolean_confidence_rejected(self):
+        """H24: Manifest 中 connector confidence 为布尔值被拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [0, 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": True,
+                "review_status": "unreviewed",
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("confidence", str(ctx.exception).lower())
+
+    def test_h25_manifest_connector_nan_position_rejected(self):
+        """H25: Manifest 中 connector local_position 含 NaN 被拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [float("nan"), 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": 0.5,
+                "review_status": "unreviewed",
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("finite", str(ctx.exception).lower())
+
+    def test_h26_manifest_connector_notes_too_long_rejected(self):
+        """H26: Manifest 中 connector notes 超过 1000 字符被拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [0, 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": 0.5,
+                "review_status": "unreviewed",
+                "notes": "x" * 1001,
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("notes", str(ctx.exception).lower())
+
+    def test_h27_manifest_connector_duplicate_tags_rejected(self):
+        """H27: Manifest 中 connector compatibility_tags 有重复被拒绝"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [
+            {
+                "connector_id": "c1",
+                "type": "wall_edge",
+                "local_position": [0, 0, 0],
+                "local_rotation_deg": [0, 0, 0],
+                "provenance": "manual",
+                "confidence": 0.5,
+                "review_status": "unreviewed",
+                "compatibility_tags": ["wall", "wall"],
+            }
+        ]
+        with self.assertRaises(Exception) as ctx:
+            validate_manifest_record(manifest)
+        self.assertIn("unique", str(ctx.exception).lower())
+
+    def test_h28_manifest_valid_connectors_still_pass(self):
+        """H28: Manifest 中有效 connectors 仍然通过 validate_manifest_record"""
+        manifest = make_test_manifest()
+        manifest["connectors"] = [make_valid_connector_data("left_edge")]
+        result = validate_manifest_record(manifest)
+        self.assertTrue(result)
+
+
+class TestExistingFunctionalityRegression(unittest.TestCase):
+    """
+    验证加固后现有功能仍然正常工作。
+    """
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="connector_regression_harden_")
+        self.manifest_dir = os.path.join(self.tmpdir, "manifests")
+        self.db_path = os.path.join(self.tmpdir, "test.db")
+        os.makedirs(self.manifest_dir, exist_ok=True)
+
+        self.repo = ManifestRepository(self.manifest_dir, self.db_path)
+        self.repo.init()
+
+        self.manifest = make_test_manifest()
+        self.asset_id = self.manifest["asset_id"]
+        self.repo.crud.create(self.manifest)
+
+        self.conn_repo = ConnectorRepository(self.repo)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def test_h29_valid_crud_still_works(self):
+        """H29: 有效 Connector CRUD 全流程仍然正常"""
+        # Create
+        conn_data = make_valid_connector_data("left_edge")
+        self.conn_repo.add_connector(self.asset_id, conn_data)
+
+        # Read
+        result = self.conn_repo.get_connector(self.asset_id, "left_edge")
+        self.assertIsNotNone(result)
+        self.assertEqual(result["connector_id"], "left_edge")
+
+        # Update
+        updated = self.conn_repo.update_connector(
+            self.asset_id, "left_edge",
+            {"confidence": 0.9, "review_status": "approved"},
+        )
+        self.assertEqual(updated["confidence"], 0.9)
+
+        # Delete
+        deleted = self.conn_repo.delete_connector(self.asset_id, "left_edge")
+        self.assertTrue(deleted)
+
+        # Verify deleted
+        self.assertIsNone(
+            self.conn_repo.get_connector(self.asset_id, "left_edge")
+        )
+
+    def test_h30_manifest_persistence_and_reload(self):
+        """H30: Manifest 持久化和重载仍然正常"""
+        conn_data = make_valid_connector_data("left_edge")
+        self.conn_repo.add_connector(self.asset_id, conn_data)
+
+        # 创建新 ManifestRepository 实例（模拟重启）
+        new_repo = ManifestRepository(self.manifest_dir, self.db_path)
+        new_conn_repo = ConnectorRepository(new_repo)
+
+        connectors = new_conn_repo.get_connectors(self.asset_id)
+        self.assertEqual(len(connectors), 1)
+        self.assertEqual(connectors[0]["connector_id"], "left_edge")
+        validate_connector_data(connectors[0])  # 不抛异常即通过
+
+    def test_h31_external_json_import_still_works(self):
+        """H31: 外部 JSON 导入仍然正常"""
+        ext_data = {
+            "schema_version": "1.0",
+            "asset_id": self.asset_id,
+            "connectors": [make_valid_connector_data("left_edge")],
+        }
+        ext_path = os.path.join(self.tmpdir, "wall.connectors.json")
+        with open(ext_path, "w", encoding="utf-8") as f:
+            json.dump(ext_data, f)
+
+        imported = self.conn_repo.import_external_json(ext_path)
+        self.assertEqual(len(imported), 1)
+
+        connectors = self.conn_repo.get_connectors(self.asset_id)
+        self.assertEqual(len(connectors), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
