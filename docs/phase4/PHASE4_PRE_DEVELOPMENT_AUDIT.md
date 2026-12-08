@@ -1,5 +1,13 @@
 # Phase 4 开发前审查报告
 
+> ⚠️ **此报告已被取代**  
+> 本报告将 Phase 4 定义为"系统级连接器框架"（Asset Source Connector、AI Service Connector、Processing Connector），与项目原始开发计划中的 Phase 4 定义存在方向偏差。  
+> Phase 4 的正确定义是 **Modular Connectors（3D 模块连接系统）**，请参阅新报告：  
+> → [PHASE4_MODULAR_CONNECTORS_PLAN.md](./PHASE4_MODULAR_CONNECTORS_PLAN.md)  
+> 本报告保留作为历史参考，不应作为 Phase 4 开发依据。
+
+---
+
 > **审查日期**: 2026-12-08  
 > **审查范围**: Phase 4 — Connectors（系统级连接器层）  
 > **审查方法**: 以实际代码为准，记录文档与代码的差异，确认现有架构、依赖关系、实际缺失能力  
