@@ -124,7 +124,7 @@ Connector 数据模型已在 `asset_manifest_v2.json` 中定义。Phase 4 直接
 
 | 类型 | 含义 | 兼容目标 |
 |------|------|----------|
-| `wall_edge` | 墙体左右端面 | wall_edge, wall_corner |
+| `wall_edge` | 墙体左右端面 | wall_edge |
 | `wall_top` | 墙体顶部 | wall_bottom, floor_edge, roof_edge |
 | `wall_bottom` | 墙体底部 | wall_top, floor_edge, foundation |
 | `door_opening` | 门洞开口边界 | door_frame（门框） |
@@ -133,6 +133,8 @@ Connector 数据模型已在 `asset_manifest_v2.json` 中定义。Phase 4 直接
 | `roof_edge` | 屋顶边缘 | roof_edge, wall_top |
 | `road_edge` | 道路边缘 | road_edge, sidewalk_edge |
 | `generic_attach` | 通用附着点 | generic_attach |
+
+**墙角建模方式**：不增加 `wall_corner` 类型。墙角资产建模为包含多个 `wall_edge` Connector 的普通资产（例如一个 L 形墙角包含两个 `wall_edge`，分别朝不同方向）。这样墙角与墙体的连接复用 `wall_edge` ↔ `wall_edge` 兼容规则，无需特殊类型。
 
 ### C.3 Provenance（来源）枚举
 
@@ -163,51 +165,251 @@ Connector 数据模型已在 `asset_manifest_v2.json` 中定义。Phase 4 直接
 
 SQLite 索引扩展：在 `assets` 表中增加 `connector_count` 和 `connector_types` 字段，支持按 Connector 类型搜索资产。
 
+### C.6 Schema 数据一致性检查清单
+
+以下是对 `asset_manifest_v2.json` Connector Schema 的审查结果。**Phase 4 开发时不修改 Schema 文件**，但代码层面需要处理这些问题。Schema 修改将在 Task 1 开发后根据实际验证结果统一提交。
+
+| 编号 | 问题 | 当前 Schema | 影响 | 处理方式 |
+|------|------|-------------|------|----------|
+| S1 | `profile.depth_m` 使用 `exclusiveMinimum: 0`，不允许值为 0 | `exclusiveMinimum: 0` | 墙体端面 `depth_m=0` 是合理的（端面没有深度约束），但 Schema 拒绝此值 | **代码层面**：验证逻辑允许 `depth_m=0`；**Schema 修改**（后续）：改为 `minimum: 0` |
+| S2 | `profile.width_m` 和 `profile.height_m` 同样使用 `exclusiveMinimum: 0` | `exclusiveMinimum: 0` | 虽然宽度和高度为 0 的情况较少，但 `minimum: 0` 更合理 | **Schema 修改**（后续）：改为 `minimum: 0` |
+| S3 | `occupied` 字段不应是 Connector 的静态属性 | Schema 中无 `occupied` 字段（正确） | 无问题 | 无需处理。占用状态是匹配过程的动态状态，由 Matching Engine 在运行时管理，不存储在 Manifest 中 |
+| S4 | Connector ID 在单个资产内必须唯一 | Schema 未定义唯一性约束 | 重复 ID 会导致匹配和更新操作混乱 | **代码层面**：`ConnectorRepository` 在添加/更新时验证 ID 唯一性，重复时抛出 `ConnectorDuplicateError` |
+| S5 | 空 profile 的处理 | `profile` 在 Schema 中是可选的 | 有些 Connector 类型（如 `generic_attach`）可能没有尺寸 profile | **代码层面**：`profile=None` 时跳过尺寸兼容检查和尺寸评分；Compatibility Engine 不因缺少 profile 而拒绝 |
+| S6 | 缺失 `compatibility_tags` 的处理 | `compatibility_tags` 在 Schema 中是可选的 | 有些 Connector 可能没有标签 | **代码层面**：`compatibility_tags=[]` 或缺失时跳过标签兼容检查（不因缺少标签而拒绝）；Matching Score 中标签维度得中性分 0.5 |
+| S7 | `confidence` 与 `provenance` 的约束关系 | Schema 中 `confidence` 和 `provenance` 独立定义 | `provenance=manual` 但 `confidence=0.3` 是不合理的 | **代码层面**：验证逻辑检查约束：`manual` → `confidence=1.0`；`rule_generated` → `confidence ∈ [0.5, 0.9]`；`ai_suggested` → `confidence ∈ [0.0, 0.8]`。不符合约束时验证警告（不拒绝） |
+| S8 | `review_status` 与 `provenance` 的约束关系 | Schema 中独立定义 | `provenance=manual` 但 `review_status=needs_review` 是不合理的 | **代码层面**：验证逻辑检查约束：`manual` → `review_status` 应为 `approved` 或 `unreviewed`；`ai_suggested` → `review_status` 应为 `needs_review` 或 `unreviewed`。不符合时验证警告 |
+| S9 | `local_rotation_deg` 的范围约束 | Schema 中无范围约束 | Euler 角度应限制在 [-360, 360] 或归一化到 [-180, 180] | **代码层面**：验证逻辑检查范围 [-360, 360]，超出时拒绝；内部计算前归一化到 [-180, 180] |
+
+**后续 Schema 修改清单**（Task 1 开发后统一提交）：
+
+1. `profile.depth_m`、`profile.width_m`、`profile.height_m`：`exclusiveMinimum: 0` → `minimum: 0`
+2. 增加 `connector_id` 在 `connectors` 数组内的唯一性说明（`uniqueItems` 或描述层约束）
+3. 增加 `confidence` 与 `provenance` 的约束关系描述
+4. 增加 `review_status` 与 `provenance` 的约束关系描述
+
 ---
 
 ## D. 坐标系与 Transform 设计
 
-### D.1 Connector 坐标系约定
+### D.1 坐标系定义
 
-遵循 `ARCHITECTURE.md` 第 8 节的规定：
+系统中存在以下坐标系，必须明确区分：
 
-- Connector 的 `local_position` 和 `local_rotation_deg` 使用**资产局部坐标系**（与 Manifest 中的 bounds 和 source_root_transform 一致）
-- Connector 框架的本地约定：**+Y 为上方向，-Z 为向外/前方方向**
-- `local_rotation_deg` 定义 Connector 框架相对于资产局部坐标系的旋转
+| 坐标系 | 定义 | 来源 | 用途 |
+|--------|------|------|------|
+| **Mesh vertex local** | 每个 Mesh 的原始顶点坐标空间 | GLB/FBX 文件中 Mesh 数据 | 渲染、几何分析输入 |
+| **Node local** | glTF 场景树中 Node 相对于父 Node 的坐标空间 | GLB JSON 中 node.transform | 场景树层级变换 |
+| **Asset local**（资产局部坐标系） | 资产根 Node 的坐标空间，= 分析坐标系（Blender +Z up, -Y forward） | `geometry_analyzer.py` 第 151-152 行 | **Manifest bounds、Connector local_position、source_root_transform 均在此坐标系** |
+| **Source root transform** | 从 Mesh vertex local 到 Asset local 的变换 | Manifest `analysis.transforms.source_root_transform` | 几何分析时将 Mesh 顶点变换到分析坐标系 |
+| **Approved normalization transform** | 资产归一化变换（居中、缩放等），在 Asset local 坐标系中施加 | Manifest `approved_normalization_transform` | Phase 5/6 放置前的资产标准化 |
+| **Godot placement transform** | 资产在 Godot 世界中的放置变换 | Recipe / Composer 提供 | Phase 5/6 最终世界放置 |
+| **Connector local position** | Connector 在 Asset local 坐标系中的位置和旋转 | Manifest `connectors[].local_position` / `local_rotation_deg` | 连接匹配计算 |
 
-### D.2 Transform 变换链
+**关键约定**：Connector 的 `local_position` 和 `local_rotation_deg` 使用 **Asset local 坐标系**（分析坐标系，Blender +Z up, -Y forward），与 Manifest 中 bounds 的 `reference: "asset_local"` 一致。
 
-从 Connector 局部坐标到世界坐标的变换链：
+### D.2 Transform 矩阵定义和乘法顺序
+
+从 Connector 局部坐标到 Godot 世界坐标的完整变换链：
 
 ```
-Connector 局部坐标
-    ↓  (local_rotation_deg + local_position)
-资产局部坐标
-    ↓  (source_root_transform)
-源文件根坐标
-    ↓  (approved_normalization_transform)
-归一化坐标
-    ↓  (recipe placement transform)
-世界坐标
+Connector local frame
+    ↓  T_connector = Translate(local_position) × Rotate(local_rotation_deg)
+Asset local frame (分析坐标系, +Z up)
+    ↓  T_norm = Approved normalization transform
+Normalized asset local frame
+    ↓  T_axis = Axis conversion (分析坐标系 +Z up → Godot +Y up)
+Godot asset local frame (+Y up)
+    ↓  T_place = Godot placement transform (from Recipe)
+Godot world frame
 ```
 
-匹配时，两个 Connector 的世界坐标必须重合（在容差范围内）。
+**矩阵乘法顺序**（列向量约定，右乘）：
 
-### D.3 关键 Transform 规则
+```
+P_world = T_place × T_axis × T_norm × T_connector × P_connector_local
+```
 
-1. **Connector local_position 使用资产局部坐标系**，与 bounds 的 `reference: "asset_local"` 一致
-2. **不重复应用 Transform**：Connector 的 local_position 是相对于资产局部坐标系的，不受 source_root_transform 影响
-3. **匹配时计算世界坐标**：`world_pos = asset_world_transform × connector_local_position`
+各矩阵定义：
+
+| 矩阵 | 含义 | 来源 |
+|------|------|------|
+| `T_connector` | Connector frame → Asset local | `Translate(local_position) × Rotate(local_rotation_deg)` |
+| `T_norm` | Asset local → Normalized asset local | Manifest `approved_normalization_transform` |
+| `T_axis` | 分析坐标系(+Z up) → Godot坐标系(+Y up) | 固定旋转：绕 X 轴 -90°（Y→Z, Z→-Y） |
+| `T_place` | Godot asset local → Godot world | Recipe placement（position + rotation + scale） |
+
+> **注意**：`T_axis` 是坐标系转换矩阵，不是资产的属性变换。Godot 导入 glTF 时自动处理此转换（glTF 源文件 +Y up → Godot +Y up），但 Manifest bounds 和 Connector 数据在分析坐标系（+Z up）中，因此从 Manifest 数据到 Godot 世界坐标需要显式应用 `T_axis`。
+
+### D.3 GLB 实例：Connector 最终世界位置计算
+
+**场景**：一个墙体 GLB 资产，在 Godot 中放置于世界位置 [10, 0, 5]，旋转 0°。
+
+**步骤 1 — 分析阶段（Python 侧）**：
+
+```python
+# GLB 源文件坐标系: +Y up, -Z forward
+# geometry_analyzer.py 将 Mesh 顶点从源文件坐标系变换到分析坐标系(+Z up):
+#   source_to_analysis = Rotate(-90° around X)  # Y→Z, Z→-Y
+
+# 墙体 Mesh 顶点 (源文件坐标系): 墙体长 4m, 高 3m, 厚 0.25m
+# 左端面中心 (源文件): [-2.0, 1.5, 0.0]
+# 变换到分析坐标系: [-2.0, 0.0, 1.5]  (Y→Z, Z→-Y)
+
+# Connector "left_edge" 在 Asset local (分析坐标系) 中:
+connector.local_position = [-2.0, 0.0, 1.5]  # +Z up
+connector.local_rotation_deg = [0.0, -90.0, 0.0]  # -Z 指向 -X (向外)
+```
+
+**步骤 2 — Manifest 存储**：
+
+```json
+{
+  "connectors": [{
+    "connector_id": "left_edge",
+    "type": "wall_edge",
+    "local_position": [-2.0, 0.0, 1.5],
+    "local_rotation_deg": [0.0, -90.0, 0.0]
+  }],
+  "analysis": {
+    "bounds": {
+      "reference": "asset_local",
+      "dimensions": {"width_m": 4.0, "height_m": 3.0, "depth_m": 0.25}
+    }
+  }
+}
+```
+
+**步骤 3 — Godot 放置（Phase 5/6）**：
+
+```python
+# Godot 世界坐标系: +Y up, X-Z ground plane, -Z forward
+# T_axis: 分析坐标系(+Z up) → Godot(+Y up) = Rotate(-90° around X)
+# 墙体放置: position = [10, 0, 5], rotation = [0, 0, 0]
+
+# Connector 在分析坐标系中的位置: [-2.0, 0.0, 1.5]
+# 应用 T_axis (分析→Godot): [-2.0, 1.5, 0.0]  (Z→Y, Y→-Z)
+# 应用 T_place: [10 + (-2.0), 0 + 1.5, 5 + 0.0] = [8.0, 1.5, 5.0]
+
+# 最终 Connector 世界位置: [8.0, 1.5, 5.0]
+```
+
+**步骤 4 — 匹配验证**：
+
+```python
+# 另一段墙体的 right_edge Connector 世界位置也应为 [8.0, 1.5, 5.0]
+# 两者距离 ≤ 0.02m → 位置匹配通过
+```
+
+### D.4 关键 Transform 规则
+
+1. **Connector local_position 使用 Asset local 坐标系**，与 bounds 的 `reference: "asset_local"` 一致
+2. **禁止重复应用 Transform**：
+   - `source_root_transform` 已在几何分析阶段应用，将 Mesh 顶点从 Mesh vertex local 变换到 Asset local。Connector local_position 直接在 Asset local 中定义，**不需要再应用 source_root_transform**
+   - `approved_normalization_transform` 是资产级别的归一化变换，作用于整个资产，Connector 随资产一起变换，**不需要单独对 Connector 应用**
+   - `T_axis` 是坐标系转换，从分析坐标系到 Godot 坐标系，**只需应用一次**
+3. **匹配时计算世界坐标**：`P_world = T_place × T_axis × T_norm × T_connector × P_local`
 4. **非均匀缩放处理**：Manifest 已记录 `transform_flags.has_non_uniform_scale`，匹配时检测并报告潜在变形
-5. **旋转表示**：使用 Euler 角度（degrees），与 Manifest 中所有 Transform 一致；内部计算可转换为 Quaternion 提高精度，但存储和 API 接口使用 Euler
+5. **旋转表示**：存储和 API 接口使用 Euler 角度（degrees），与 Manifest 一致；**内部计算使用 Basis（3×3 矩阵）或 Quaternion**，避免 Euler 角万向锁问题，最终结果转回 Euler 存储
 
-### D.4 方向和法线
+### D.5 Connector Frame 旋转求解算法
+
+当两个 Connector 匹配时，需要计算资产 B 的 placement transform，使资产 B 的 target Connector 与资产 A 的 source Connector 对齐。
+
+**对齐要求**：
+- 位置对齐：target Connector 世界位置 = source Connector 世界位置
+- 方向对齐：target Connector 法线与 source Connector 法线相反（一个向外，一个向内）
+- 上方向对齐：target Connector 上方向与 source Connector 上方向一致（或可配置）
+
+**求解步骤**（使用 Basis 内部计算，Euler 仅作存储）：
+
+```python
+from mathutils import Matrix, Vector, Quaternion
+
+def solve_placement_transform(
+    source_connector,    # Connector A (已放置资产)
+    target_connector,    # Connector B (待放置资产)
+    source_world_transform,  # 资产 A 的世界变换 (T_place_a × T_axis × T_norm_a)
+    # 返回: 资产 B 的 placement transform (在 Godot 坐标系中)
+):
+    # Step 1: 计算 source Connector 在世界空间中的 frame
+    T_conn_a = Matrix.Translation(source_connector.local_position) * \
+               Euler(source_connector.local_rotation_deg).to_matrix().to_4x4()
+    source_frame_world = source_world_transform * T_conn_a
+    
+    # source Connector 的法线 (世界空间): frame 的 -Z 方向
+    source_normal = source_frame_world.basis.col[2].normalized() * (-1)
+    # source Connector 的上方向 (世界空间): frame 的 +Y 方向
+    source_up = source_frame_world.basis.col[1].normalized()
+    source_pos = source_frame_world.translation
+    
+    # Step 2: 计算 target Connector 在资产 B 局部空间中的 frame
+    T_conn_b = Matrix.Translation(target_connector.local_position) * \
+               Euler(target_connector.local_rotation_deg).to_matrix().to_4x4()
+    
+    # target Connector 的法线 (资产 B 局部空间): frame 的 -Z 方向
+    target_normal_local = T_conn_b.basis.col[2].normalized() * (-1)
+    # target Connector 的上方向 (资产 B 局部空间): frame 的 +Y 方向
+    target_up_local = T_conn_b.basis.col[1].normalized()
+    target_pos_local = T_conn_b.translation
+    
+    # Step 3: 计算资产 B 需要的旋转 R_b
+    # 要求: R_b × target_normal_local = -source_normal (法线反向)
+    # 要求: R_b × target_up_local ≈ source_up (上方向对齐)
+    
+    # 3a. 法线反向: 将 target 法线旋转到 source 法线的反方向
+    desired_normal = -source_normal
+    
+    # 3b. 构建目标 Basis:
+    #     Z轴 = -desired_normal = source_normal (指向 source 的向外方向)
+    #     Y轴 = source_up (与 source 上方向一致)
+    #     X轴 = Y × Z (右手坐标系)
+    target_z = source_normal  # Z 轴指向 source 外向
+    target_y = source_up
+    target_x = target_y.cross(target_z).normalized()
+    # 重新正交化 Y (防止 X×Z 与 Y 不完全垂直)
+    target_y = target_z.cross(target_x).normalized()
+    
+    desired_basis = Matrix((
+        (target_x.x, target_y.x, target_z.x),
+        (target_x.y, target_y.y, target_z.y),
+        (target_x.z, target_y.z, target_z.z),
+    ))
+    
+    # 3c. 资产 B 的旋转 = desired_basis × inverse(target_connector_local_basis)
+    target_conn_basis = T_conn_b.basis
+    R_b = desired_basis * target_conn_basis.inverted()
+    
+    # Step 4: 计算资产 B 的位置 P_b
+    # 要求: T_place_b × T_conn_b 的 translation = source_pos
+    # T_place_b = Translate(P_b) × Rotate(R_b)
+    # source_pos = P_b + R_b × target_pos_local
+    # P_b = source_pos - R_b × target_pos_local
+    P_b = source_pos - R_b @ target_pos_local
+    
+    # Step 5: 组合资产 B 的 placement transform
+    placement_b = Matrix.Translation(P_b) * R_b.to_4x4()
+    
+    return placement_b
+```
+
+**旋转自由度处理**：
+
+| 自由度 | 说明 | 处理方式 |
+|--------|------|----------|
+| 法线方向（2 DOF） | Connector 法线必须反向 | 强制约束，求解器必须满足 |
+| 绕法线旋转（1 DOF） | Connector 绕法线轴的旋转 | 默认对齐上方向（+Y），可配置为自由旋转（如圆柱形连接） |
+
+当上方向无法精确对齐时（如两个 Connector 的上方向与法线不共面），选择使上方向偏差最小的旋转，并在 Validation 中报告角度偏差。
+
+### D.6 方向和法线
 
 - Connector 的**法线方向** = Connector 框架的 -Z 轴方向（向外/前方）
 - Connector 的**上方向** = Connector 框架的 +Y 轴方向
 - 两个 Connector 匹配时，法线方向应当**相反**（一个向外，一个向内），即法线点积为 -1
+- 上方向应当**一致**（两个 Connector 的 +Y 方向对齐），除非连接类型允许自由旋转
 
-### D.5 尺寸容差
+### D.7 尺寸容差
 
 | 参数 | 默认值 | 可配置 | 说明 |
 |------|--------|--------|------|
@@ -346,18 +548,34 @@ Step 5: 占用检查 → 目标 Connector 是否已被占用
 
 ### F.3 方向兼容判断
 
-两个 Connector 匹配时，法线方向应当相反：
+两个 Connector 匹配时，法线方向应当相反。设两个法线之间的夹角为 θ，则 `dot = cos(θ)`。方向匹配要求 θ ≈ 180°（即法线相反），允许偏差不超过 `angle_tolerance`。
+
+**正确公式**：`dot <= -cos(angle_tolerance)` 时方向兼容。
 
 ```python
+import math
+
 # Connector A 的法线方向（世界空间）
 normal_a = transform_a.basis * Vector3(0, 0, -1)  # -Z 方向
 # Connector B 的法线方向（世界空间）
 normal_b = transform_b.basis * Vector3(0, 0, -1)
-# 法线点积应接近 -1（相反方向）
+# 法线点积
 dot = normal_a.dot(normal_b)
-if dot > -1 + angle_tolerance_rad:
+# 方向兼容：两法线夹角 θ ≈ 180°，即 dot ≈ -1
+# 允许偏差 angle_tolerance，条件：dot <= -cos(angle_tolerance)
+if dot > -math.cos(math.radians(angle_tolerance_deg)):
     return Incompatible("Direction mismatch")
 ```
+
+**测试案例**（angle_tolerance = 2°）：
+
+| 法线夹角 θ | dot = cos(θ) | -cos(2°) ≈ -0.99939 | 判定 |
+|------------|--------------|----------------------|------|
+| 0°（同向） | 1.0 | — | ❌ 不兼容（dot > -0.99939） |
+| 2°（偏差 = 容差） | 0.99939 | — | ❌ 不兼容（dot > -0.99939） |
+| 178°（偏差 = 2°） | -0.99939 | — | ✅ 兼容（dot = -0.99939，边界） |
+| 180°（精确反向） | -1.0 | — | ✅ 兼容（dot < -0.99939） |
+| 175°（偏差 = 5°） | -0.99619 | — | ❌ 不兼容（dot > -0.99939，超出 2° 容差） |
 
 ### F.4 尺寸兼容判断
 
@@ -430,25 +648,43 @@ if connector_a.compatibility_tags and connector_b.compatibility_tags:
 
 ### G.2 匹配算法流程
 
+**三个核心概念区分**：
+
+| 概念 | 含义 | 判断方式 | 阶段 |
+|------|------|----------|------|
+| **Compatibility** | 两个 Connector 是否**允许**连接 | 类型、方向、尺寸、标签的二元判断（是/否） | 匹配前筛选 |
+| **Matching** | 两个 Connector 是否**能求得**有效 Transform | 旋转求解器是否能计算出对齐变换 | Transform 求解 |
+| **Validation** | 求解结果是否**满足**所有约束 | 位置重合、方向满足、无穿插等 | 求解后验证 |
+
+> **重要**：位置重合是 Transform 求解器**强制满足**的约束（求解器的目标就是使位置对齐），不应作为 Matching Score 的评分项。方向对齐同理——旋转求解算法保证法线反向。评分应关注**匹配质量**而非**求解约束**。
+
 ```
 1. 遍历资产 A 的每个 Connector（source）
 2. 遍历资产 B 的每个 Connector（target）
 3. 对每对 (source, target)：
-   a. 类型兼容检查
-   b. 方向兼容检查（将 local 方向变换到世界空间后比较）
-   c. 尺寸兼容检查
-   d. 标签兼容检查
-4. 如果兼容，计算推荐 Transform：
-   - 将 source Connector 的世界位置与 target Connector 的世界位置对齐
-   - 计算所需的资产 B 的 placement transform
-5. 计算匹配评分：
-   - 位置精确匹配：+0.3
-   - 方向精确匹配：+0.3
-   - 尺寸精确匹配：+0.2
-   - 标签匹配：+0.1
-   - 类型匹配（非 generic）：+0.1
-6. 按评分排序候选匹配
+   a. Compatibility 检查（类型 → 方向 → 尺寸 → 标签）
+   b. 如果兼容，进入 Matching：调用旋转求解器计算 Transform
+   c. 如果求解成功，计算 Matching Score
+4. 按 Matching Score 排序候选匹配
+5. Validation 在连接确认后执行（Phase 4 Task 5）
 ```
+
+**Matching Score 评分维度**：
+
+| 维度 | 权重 | 评分规则 | 说明 |
+|------|------|----------|------|
+| 尺寸匹配度 | 0.30 | `1.0 - min(diff / tolerance, 1.0)`，取所有维度最小值 | 尺寸差异越小得分越高；差异超过容差时得 0（但 Compatibility 已过滤超出容差的） |
+| 标签匹配度 | 0.20 | `len(intersection) / max(len(tags_a), len(tags_b), 1)` | 标签交集比例；无标签时得 0.5（中性） |
+| 类型特异性 | 0.20 | 非.generic 类型匹配得 1.0；generic_attach 得 0.3 | 明确类型匹配优先于通用附着 |
+| Provenance 优先级 | 0.15 | manual=1.0, rule_generated=0.7, ai_suggested=0.4，取两者最小值 | 高可信度来源优先 |
+| Confidence | 0.15 | `min(conf_a, conf_b)` | 两个 Connector 中较低 confidence 决定上限 |
+
+**总分** = 各维度得分 × 权重之和，范围 [0, 1.0]。
+
+**示例**：
+- source: wall_edge, tags=["wall"], provenance=manual, confidence=1.0, profile 完全匹配
+- target: wall_edge, tags=["wall"], provenance=rule_generated, confidence=0.7, profile 完全匹配
+- Score = 0.30×1.0 + 0.20×1.0 + 0.20×1.0 + 0.15×0.7 + 0.15×0.7 = 0.30+0.20+0.20+0.105+0.105 = **0.91**
 
 ### G.3 推荐 Transform 计算
 
@@ -560,13 +796,15 @@ target_local_pos = connector_b.local_position
 
 ### J.1 Task 概览
 
-| Task | 标题 | 依赖 | 预估测试数 | 优先级 |
-|------|------|------|-----------|--------|
-| Task 1 | Connector Data Model + Schema 验证 | 无 | 4-6 | P0 |
-| Task 2 | Connector Detection | Task 1 | 5-7 | P0 |
-| Task 3 | Compatibility Engine | Task 1 | 4-6 | P0 |
-| Task 4 | Matching Engine | Task 1, 3 | 5-7 | P0 |
-| Task 5 | Validation + Godot Integration | Task 1-4 | 5-8 | P1 |
+| Task | 标题 | 依赖 | 预估测试数 | MVP 必要 |
+|------|------|------|-----------|----------|
+| Task 1 | Connector Data Model + Schema 验证 | 无 | 4-6 | ✅ |
+| Task 2 | Connector Detection | Task 1 | 5-7 | ✅ |
+| Task 3 | Compatibility Engine | Task 1 | 4-6 | ✅ |
+| Task 4 | Matching Engine | Task 1, 3 | 5-7 | ✅ |
+| Task 5 | Validation + Godot Integration | Task 1-4 | 5-8 | ✅ |
+
+> **注**：P0/P1/P2 标记仅用于缺陷严重程度（参见 `DEVELOPMENT_POLICY.md`），不用于 Task 优先级。所有 5 个 Task 都是 MVP 必要闭环，Task 5（Validation）是验证连接正确性的必要环节，不排除在 MVP 验收之外。
 
 ### J.2 Task 详细规划
 
@@ -848,7 +1086,55 @@ Phase 4 的 Matching Engine 输出的 `recommended_transform` 可直接用于 Ph
 
 ---
 
-## M. Mermaid 架构图
+## M. Task 1 开发前设计冻结检查表
+
+以下检查表逐项标记 Phase 4 设计决策的状态，确保 Task 1 开发前所有关键技术问题已明确。
+
+| 编号 | 设计决策 | 状态 | 说明 |
+|------|----------|------|------|
+| **坐标系与 Transform** | | | |
+| M1 | Connector local_position 使用 Asset local 坐标系（分析坐标系 +Z up） | ✅ 已明确 | D.1 定义；D.3 GLB 实例验证 |
+| M2 | Transform 变换链矩阵定义和乘法顺序 | ✅ 已明确 | D.2 定义：`P_world = T_place × T_axis × T_norm × T_connector × P_local` |
+| M3 | 禁止重复应用 Transform 的规则 | ✅ 已明确 | D.4 规则 2：source_root_transform 已在分析阶段应用，T_axis 只应用一次 |
+| M4 | 分析坐标系(+Z up) → Godot(+Y up) 的轴转换 | ✅ 已明确 | D.2 T_axis = 绕 X 轴 -90°；D.3 实例验证 |
+| **旋转求解** | | | |
+| M5 | Connector Frame 对齐算法（法线反向 + 上方向对齐） | ✅ 已明确，需实现验证 | D.5 伪代码定义；使用 Basis 内部计算，Euler 仅作存储 |
+| M6 | 旋转自由度处理（绕法线旋转的 1 DOF） | ✅ 已明确 | D.5 表格：默认对齐上方向，可配置为自由旋转 |
+| M7 | 上方向无法精确对齐时的处理 | ✅ 已明确 | D.5：选择偏差最小旋转，Validation 报告角度偏差 |
+| **方向容差** | | | |
+| M8 | 方向容差公式修正 | ✅ 已明确 | F.3：`dot <= -cos(angle_tolerance)`，附测试案例 |
+| **Connector 类型与墙角** | | | |
+| M9 | 不增加 wall_corner 类型 | ✅ 已明确 | C.2：墙角建模为包含多个 wall_edge 的普通资产 |
+| M10 | wall_edge 兼容目标修正（去掉 wall_corner） | ✅ 已明确 | C.2 类型枚举表已修正 |
+| **Schema 数据一致性** | | | |
+| M11 | profile.depth_m exclusiveMinimum → minimum | ✅ 已明确，待 Schema 修改 | C.6 S1：代码层面先允许 depth_m=0，Schema 后续修改 |
+| M12 | occupied 不是静态 Connector 属性 | ✅ 已明确 | C.6 S3：Schema 中无 occupied 字段（正确），运行时动态管理 |
+| M13 | Connector ID 单资产内唯一性 | ✅ 已明确，需实现验证 | C.6 S4：代码层面 ConnectorRepository 验证 |
+| M14 | 空 profile 的处理规则 | ✅ 已明确 | C.6 S5：profile=None 跳过尺寸检查 |
+| M15 | 缺失 compatibility_tags 的处理规则 | ✅ 已明确 | C.6 S6：跳过标签检查，不因缺少标签而拒绝 |
+| M16 | confidence 与 provenance 的约束关系 | ✅ 已明确，需实现验证 | C.6 S7：代码层面验证警告 |
+| M17 | review_status 与 provenance 的约束关系 | ✅ 已明确，需实现验证 | C.6 S8：代码层面验证警告 |
+| **Matching Score** | | | |
+| M18 | 区分 Compatibility / Matching / Validation | ✅ 已明确 | G.2 表格定义三个概念 |
+| M19 | 位置重合不是评分项（求解器强制约束） | ✅ 已明确 | G.2：评分关注匹配质量，不关注求解约束 |
+| M20 | Matching Score 五维度评分 | ✅ 已明确，需实现验证 | G.2：尺寸匹配度(0.30) + 标签匹配度(0.20) + 类型特异性(0.20) + Provenance(0.15) + Confidence(0.15) |
+| **Task 管理** | | | |
+| M21 | Task 优先级不用 P0/P1/P2 标记 | ✅ 已明确 | J.1：P0/P1/P2 仅用于缺陷严重程度 |
+| M22 | Task 5（Validation）是 MVP 必要闭环 | ✅ 已明确 | J.1：所有 5 个 Task 都是 MVP 必要 |
+| **暂不支持** | | | |
+| M23 | AI 辅助 Connector 识别 | ❌ 暂不支持 | MVP 不实现，接口预留扩展能力（E.1 C 节） |
+| M24 | door_opening / window_opening 自动推断 | ❌ 暂不支持 | MVP 不实现（I.2） |
+| M25 | Godot UI Connector 可视化 | ❌ 暂不支持 | MVP 不实现（I.2） |
+| M26 | Connector 编辑 UI | ❌ 暂不支持 | MVP 不实现（I.2） |
+| M27 | GLTF extras 解析 | ❌ 暂不支持 | Task 2 可延期 P2（J.2 Task 2） |
+| M28 | 多对一连接规则（一个墙角连接两面墙） | ❌ 暂不支持 | Task 4 可延期 P1（J.2 Task 4）；墙角资产通过多个 wall_edge Connector 实现，但 Matching Engine MVP 不支持单次匹配多对 |
+| M29 | Schema 文件修改 | ❌ 暂不支持 | C.6：Phase 4 开发时不修改 Schema 文件，Task 1 开发后统一提交 |
+
+**结论**：所有 7 个核心技术问题已明确解决（M1-M22），暂不支持项有明确原因（M23-M29）。Task 1 可以开始开发。
+
+---
+
+## N. Mermaid 架构图
 
 ```mermaid
 graph TB
@@ -940,7 +1226,7 @@ graph TB
 
 ---
 
-## N. Task 1 可直接执行的开发提示词
+## O. Task 1 可直接执行的开发提示词
 
 ```
 Phase 4 Task 1: Connector Data Model + Schema 验证
