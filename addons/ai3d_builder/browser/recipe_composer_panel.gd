@@ -16,7 +16,7 @@ const LIBRARY_PATHS: Dictionary = {
 const ASSET_LIBRARY_ROOT := "res://data/source/"
 
 var _bridge: RecipeComposerBridge
-var _hsplit: HSplitContainer
+var _main_hbox: HBoxContainer
 
 # 左侧面板
 var _left_panel: PanelContainer
@@ -36,7 +36,7 @@ var _status_label: Label
 var _right_panel: PanelContainer
 var _right_vsplit: VSplitContainer
 var _info_label: Label
-var _preview_container: SubViewportContainer
+var _preview_texture_rect: TextureRect
 var _preview_viewport: SubViewport
 var _preview_scene: Node3D
 var _preview_camera: Camera3D
@@ -50,7 +50,7 @@ var _preview_connectors: Array[Node3D] = []
 var _is_dragging: bool = false
 var _drag_last_pos: Vector2 = Vector2.ZERO
 var _camera_yaw: float = -0.6
-var _camera_pitch: float = -0.4
+var _camera_pitch: float = 0.3
 var _camera_distance: float = 10.0
 var _camera_target: Vector3 = Vector3.ZERO
 
@@ -63,7 +63,6 @@ func _ready() -> void:
     _bridge = RecipeComposerBridge.new()
     _build_ui()
     _refresh_recipe_list()
-    # 延迟同步 viewport size，确保布局完成
     call_deferred("_sync_viewport_size")
 
 func _notification(what: int) -> void:
@@ -73,25 +72,26 @@ func _notification(what: int) -> void:
         call_deferred("_sync_viewport_size")
 
 func _sync_viewport_size() -> void:
-    if _preview_container == null or _preview_viewport == null:
+    if _preview_texture_rect == null or _preview_viewport == null:
         return
-    if not is_instance_valid(_preview_container) or not is_instance_valid(_preview_viewport):
+    if not is_instance_valid(_preview_texture_rect) or not is_instance_valid(_preview_viewport):
         return
-    var container_size: Vector2 = _preview_container.size
-    if container_size.x > 1 and container_size.y > 1:
-        _preview_viewport.size = Vector2i(int(container_size.x), int(container_size.y))
+    var rect_size: Vector2 = _preview_texture_rect.size
+    if rect_size.x > 1 and rect_size.y > 1:
+        _preview_viewport.size = Vector2i(int(rect_size.x), int(rect_size.y))
+    else:
+        _preview_viewport.size = Vector2i(400, 400)
 
 func _build_ui() -> void:
-    _hsplit = HSplitContainer.new()
-    _hsplit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    add_child(_hsplit)
+    # 使用 HBoxContainer 替代 HSplitContainer（Bottom Panel 中分隔条不可靠）
+    _main_hbox = HBoxContainer.new()
+    _main_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _main_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    add_child(_main_hbox)
 
     _build_left_panel()
     _build_center_panel()
     _build_right_panel()
-
-    _hsplit.split_offset = 280
 
 # ============================================================================
 # Left Panel — Recipe List
@@ -99,8 +99,8 @@ func _build_ui() -> void:
 
 func _build_left_panel() -> void:
     _left_panel = PanelContainer.new()
-    _left_panel.custom_minimum_size = Vector2(200, 0)
-    _hsplit.add_child(_left_panel)
+    _left_panel.custom_minimum_size = Vector2(220, 0)
+    _main_hbox.add_child(_left_panel)
 
     var vbox := VBoxContainer.new()
     _left_panel.add_child(vbox)
@@ -136,7 +136,7 @@ func _build_left_panel() -> void:
 func _build_center_panel() -> void:
     _center_panel = PanelContainer.new()
     _center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _hsplit.add_child(_center_panel)
+    _main_hbox.add_child(_center_panel)
 
     var vbox := VBoxContainer.new()
     _center_panel.add_child(vbox)
@@ -196,8 +196,8 @@ func _build_center_panel() -> void:
 
 func _build_right_panel() -> void:
     _right_panel = PanelContainer.new()
-    _right_panel.custom_minimum_size = Vector2(280, 0)
-    _hsplit.add_child(_right_panel)
+    _right_panel.custom_minimum_size = Vector2(300, 0)
+    _main_hbox.add_child(_right_panel)
 
     _right_vsplit = VSplitContainer.new()
     _right_vsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -234,20 +234,22 @@ func _build_right_panel() -> void:
     preview_title.add_theme_font_size_override("font_size", 14)
     preview_vbox.add_child(preview_title)
 
-    # SubViewportContainer for 3D rendering
-    _preview_container = SubViewportContainer.new()
-    _preview_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    _preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _preview_container.stretch = true
-    preview_vbox.add_child(_preview_container)
-
+    # 使用 TextureRect + ViewportTexture 替代 SubViewportContainer
+    # SubViewport 作为隐藏节点用于离屏渲染，TextureRect 用于显示渲染结果
     _preview_viewport = SubViewport.new()
     _preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
     _preview_viewport.size = Vector2i(400, 400)
     _preview_viewport.own_world_3d = true
-    _preview_container.add_child(_preview_viewport)
+    add_child(_preview_viewport)
 
-    # 3D Scene
+    _preview_texture_rect = TextureRect.new()
+    _preview_texture_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _preview_texture_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _preview_texture_rect.texture = _preview_viewport.get_texture()
+    _preview_texture_rect.stretch_mode = TextureRect.STRETCH_SCALE
+    preview_vbox.add_child(_preview_texture_rect)
+
+    # 3D Scene (添加到 SubViewport)
     _preview_scene = Node3D.new()
     _preview_viewport.add_child(_preview_scene)
 
@@ -530,7 +532,7 @@ func _get_model_path(manifest: Dictionary) -> String:
     if base_path.is_empty():
         return ""
 
-    # Path traversal protection: reject relative paths containing parent directory references
+    # Path traversal protection
     if relative_path.contains(".."):
         push_warning("Path traversal detected, rejecting: " + relative_path)
         return ""
@@ -551,16 +553,19 @@ func _load_gltf_model(path: String) -> Node3D:
         push_warning("Model file not found: " + path)
         return null
 
+    # 在 @tool 模式下使用绝对路径加载 GLTF
+    var abs_path: String = ProjectSettings.globalize_path(path)
+
     var gltf_document := GLTFDocument.new()
     var gltf_state := GLTFState.new()
-    var err := gltf_document.append_from_file(path, gltf_state)
+    var err := gltf_document.append_from_file(abs_path, gltf_state)
     if err != OK:
-        push_warning("Failed to parse GLTF: " + path + " (error: " + str(err) + ")")
+        push_warning("Failed to parse GLTF: " + abs_path + " (error: " + str(err) + ")")
         return null
 
     var node: Node3D = gltf_document.generate_scene(gltf_state)
     if node == null:
-        push_warning("Failed to generate scene from GLTF: " + path)
+        push_warning("Failed to generate scene from GLTF: " + abs_path)
         return null
 
     return node
@@ -570,7 +575,7 @@ func _add_preview_error(msg: String) -> void:
     _preview_error_label.visible = true
 
 # ============================================================================
-# 3D Preview — Connector Visualization (Task 4: real connector positions)
+# 3D Preview — Connector Visualization
 # ============================================================================
 
 func _visualize_connection(connection: Dictionary) -> void:
@@ -633,7 +638,6 @@ func _get_connector_world_position(model_node: Node3D, connector_id: String) -> 
         if c.get("connector_id", "") == connector_id:
             var local_pos: Array = c.get("local_position", [0.0, 0.0, 0.0])
             var local_vec := Vector3(local_pos[0], local_pos[1], local_pos[2])
-            # Transform from asset-local to world using the model's global transform
             return model_node.global_transform * local_vec
 
     return Vector3.ZERO
@@ -690,15 +694,13 @@ func _update_camera_transform() -> void:
     _preview_camera.look_at(target_pos)
 
 # ============================================================================
-# 3D Preview — Recursive AABB Calculation (Task 2)
+# 3D Preview — Recursive AABB Calculation
 # ============================================================================
 
 func _auto_adjust_camera() -> void:
     if _preview_models.is_empty():
         return
 
-    # Calculate combined world bounds of all models by recursively traversing
-    # all VisualInstance3D children and transforming their local AABB
     var bounds_min := Vector3(INF, INF, INF)
     var bounds_max := Vector3(-INF, -INF, -INF)
     var found_any := false
@@ -718,7 +720,6 @@ func _auto_adjust_camera() -> void:
         bounds_max.z = max(bounds_max.z, model_aabb.position.z + model_aabb.size.z)
 
     if not found_any:
-        # No valid bounds found, use default
         _camera_target = Vector3.ZERO
         _camera_distance = 10.0
     else:
@@ -733,7 +734,6 @@ func _recursive_world_aabb(node: Node3D) -> AABB:
     var result: AABB = AABB()
     var has_bounds: bool = false
 
-    # Check if this node itself is a VisualInstance3D with geometry
     if node is VisualInstance3D:
         var vi := node as VisualInstance3D
         var local_aabb: AABB = vi.get_aabb()
@@ -742,7 +742,6 @@ func _recursive_world_aabb(node: Node3D) -> AABB:
             result = world_aabb
             has_bounds = true
 
-    # Recursively check all children
     for child in node.get_children():
         if child is Node3D:
             var child_aabb: AABB = _recursive_world_aabb(child)
@@ -756,7 +755,6 @@ func _recursive_world_aabb(node: Node3D) -> AABB:
     return result
 
 func _transform_aabb(aabb: AABB, transform: Transform3D) -> AABB:
-    # Transform all 8 corners of the AABB and compute the new min/max
     var corners: Array[Vector3] = [
         aabb.position,
         aabb.position + Vector3(aabb.size.x, 0, 0),
