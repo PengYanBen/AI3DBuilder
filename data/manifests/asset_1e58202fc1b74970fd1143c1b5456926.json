@@ -271,6 +271,40 @@
     "matched_rules": [],
     "conflicts": []
   },
+  "connectors": [
+    {
+      "connector_id": "left_edge",
+      "type": "wall_edge",
+      "local_position": [-1.0, 1.5, -0.1],
+      "local_rotation_deg": [0.0, 90.0, 0.0],
+      "provenance": "manual",
+      "confidence": 1.0,
+      "review_status": "approved",
+      "compatibility_tags": ["wall_edge", "brick"],
+      "profile": {
+        "width_m": 0.2,
+        "height_m": 3.0,
+        "depth_m": 2.0
+      },
+      "notes": "Left edge of Brick_Plain_3 wall, normal points -X (outward)"
+    },
+    {
+      "connector_id": "right_edge",
+      "type": "wall_edge",
+      "local_position": [1.0, 1.5, -0.1],
+      "local_rotation_deg": [0.0, -90.0, 0.0],
+      "provenance": "manual",
+      "confidence": 1.0,
+      "review_status": "approved",
+      "compatibility_tags": ["wall_edge", "brick"],
+      "profile": {
+        "width_m": 0.2,
+        "height_m": 3.0,
+        "depth_m": 2.0
+      },
+      "notes": "Right edge of Brick_Plain_3 wall, normal points +X (outward)"
+    }
+  ],
   "review": {
     "status": "unreviewed"
   },

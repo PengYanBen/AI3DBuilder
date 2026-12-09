@@ -1,0 +1,40 @@
+{
+    "schema_version": "1.0",
+    "recipe_id": "demo_two_walls_real_v1",
+    "display_name": "Two Brick Walls (Real Assets)",
+    "description": "Two real brick walls connected via right_edge to left_edge using Connector data",
+    "category": "building",
+    "version": "1.0.0",
+    "coordinate_frame": "godot_y_up_meters",
+    "root_module_id": "wall_a",
+    "modules": [
+        {
+            "module_id": "wall_a",
+            "asset_id": "asset_1e58202fc1b74970fd1143c1b5456926",
+            "placement": {
+                "mode": "explicit",
+                "position_m": [0.0, 0.0, 0.0],
+                "rotation_deg": [0.0, 0.0, 0.0],
+                "scale": [1.0, 1.0, 1.0]
+            },
+            "role": "wall"
+        },
+        {
+            "module_id": "wall_b",
+            "asset_id": "asset_f8a6d2c2df26fe52eb5afa738b10812b",
+            "placement": {
+                "mode": "connector_attach",
+                "source_connector_id": "left_edge",
+                "target_connector_id": "right_edge"
+            },
+            "role": "wall",
+            "connector_constraints": [
+                {
+                    "source_connector_id": "left_edge",
+                    "target_module_id": "wall_a",
+                    "target_connector_id": "right_edge"
+                }
+            ]
+        }
+    ]
+}

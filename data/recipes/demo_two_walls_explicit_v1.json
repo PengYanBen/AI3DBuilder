@@ -1,0 +1,34 @@
+{
+    "schema_version": "1.0",
+    "recipe_id": "demo_two_walls_explicit_v1",
+    "display_name": "Two Brick Walls (Explicit Placement)",
+    "description": "Two real brick walls placed explicitly side by side, no connector matching required",
+    "category": "building",
+    "version": "1.0.0",
+    "coordinate_frame": "godot_y_up_meters",
+    "root_module_id": "wall_a",
+    "modules": [
+        {
+            "module_id": "wall_a",
+            "asset_id": "asset_1e58202fc1b74970fd1143c1b5456926",
+            "placement": {
+                "mode": "explicit",
+                "position_m": [0.0, 0.0, 0.0],
+                "rotation_deg": [0.0, 0.0, 0.0],
+                "scale": [1.0, 1.0, 1.0]
+            },
+            "role": "wall"
+        },
+        {
+            "module_id": "wall_b",
+            "asset_id": "asset_f8a6d2c2df26fe52eb5afa738b10812b",
+            "placement": {
+                "mode": "explicit",
+                "position_m": [2.0, 0.0, 0.0],
+                "rotation_deg": [0.0, 0.0, 0.0],
+                "scale": [1.0, 1.0, 1.0]
+            },
+            "role": "wall"
+        }
+    ]
+}
