@@ -12,8 +12,12 @@ const LIBRARY_PATHS: Dictionary = {
     "glTF (Godot)": "res://data/source/Downtown City MegaKit[Standard]/Exports/glTF (Godot)/"
 }
 
+# Asset library root for path traversal protection
+const ASSET_LIBRARY_ROOT := "res://data/source/"
+
 var _bridge: RecipeComposerBridge
 var _hsplit: HSplitContainer
+var _inner_hsplit: HSplitContainer
 
 # 左侧面板
 var _left_panel: PanelContainer
@@ -62,16 +66,24 @@ func _ready() -> void:
     _refresh_recipe_list()
 
 func _build_ui() -> void:
+    # Outer HSplitContainer: Left Panel | Inner HSplitContainer
     _hsplit = HSplitContainer.new()
     _hsplit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
     add_child(_hsplit)
 
+    # Inner HSplitContainer: Center Panel | Right Panel
+    _inner_hsplit = HSplitContainer.new()
+    _inner_hsplit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _inner_hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
     _build_left_panel()
+    _hsplit.add_child(_inner_hsplit)
     _build_center_panel()
     _build_right_panel()
 
     _hsplit.split_offset = 280
+    _inner_hsplit.split_offset = 400
 
 # ============================================================================
 # Left Panel — Recipe List
@@ -116,7 +128,7 @@ func _build_left_panel() -> void:
 func _build_center_panel() -> void:
     _center_panel = PanelContainer.new()
     _center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _hsplit.add_child(_center_panel)
+    _inner_hsplit.add_child(_center_panel)
 
     var vbox := VBoxContainer.new()
     _center_panel.add_child(vbox)
@@ -177,7 +189,7 @@ func _build_center_panel() -> void:
 func _build_right_panel() -> void:
     _right_panel = PanelContainer.new()
     _right_panel.custom_minimum_size = Vector2(300, 0)
-    _hsplit.add_child(_right_panel)
+    _inner_hsplit.add_child(_right_panel)
 
     _right_vsplit = VSplitContainer.new()
     _right_vsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -443,6 +455,8 @@ func _load_3d_preview(data: Dictionary) -> void:
 
         # Apply Transform
         model_node.name = module_id
+        model_node.set_meta("asset_id", asset_id)
+        model_node.set_meta("module_id", module_id)
         model_node.position = Vector3(position[0], position[1], position[2])
         model_node.rotation_degrees = Vector3(rotation[0], rotation[1], rotation[2])
         model_node.scale = Vector3(scale_arr[0], scale_arr[1], scale_arr[2])
@@ -504,7 +518,21 @@ func _get_model_path(manifest: Dictionary) -> String:
     if base_path.is_empty():
         return ""
 
-    return base_path + relative_path
+    # Path traversal protection: reject relative paths containing parent directory references
+    if relative_path.contains(".."):
+        push_warning("Path traversal detected, rejecting: " + relative_path)
+        return ""
+
+    var full_path: String = base_path + relative_path
+
+    # Additional check: verify the normalized global path stays within the asset library root
+    var global_full: String = ProjectSettings.globalize_path(full_path).replace("\\", "/")
+    var global_root: String = ProjectSettings.globalize_path(ASSET_LIBRARY_ROOT).replace("\\", "/")
+    if not global_full.begins_with(global_root):
+        push_warning("Path traversal detected, rejecting: " + relative_path)
+        return ""
+
+    return full_path
 
 func _load_gltf_model(path: String) -> Node3D:
     if not FileAccess.file_exists(path):
@@ -530,38 +558,89 @@ func _add_preview_error(msg: String) -> void:
     _preview_error_label.visible = true
 
 # ============================================================================
-# 3D Preview — Connector Visualization
+# 3D Preview — Connector Visualization (Task 4: real connector positions)
 # ============================================================================
 
 func _visualize_connection(connection: Dictionary) -> void:
     var source_module_id: String = connection.get("source_module_id", "")
     var target_module_id: String = connection.get("target_module_id", "")
+    var source_connector_id: String = connection.get("source_connector_id", "")
+    var target_connector_id: String = connection.get("target_connector_id", "")
 
     var source_node: Node3D = _find_model_by_name(source_module_id)
     var target_node: Node3D = _find_model_by_name(target_module_id)
 
-    if source_node == null or target_node == null:
+    if source_node == null:
+        _add_preview_error("Connection: source model '%s' not loaded" % source_module_id)
+        return
+    if target_node == null:
+        _add_preview_error("Connection: target model '%s' not loaded" % target_module_id)
         return
 
-    # Create a line between the two modules using MeshInstance3D
+    # Get Connector world positions from Manifest data
+    var source_world_pos: Vector3 = _get_connector_world_position(source_node, source_connector_id)
+    var target_world_pos: Vector3 = _get_connector_world_position(target_node, target_connector_id)
+
+    if source_world_pos == Vector3.ZERO and not _has_connector(source_node, source_connector_id):
+        _add_preview_error("Connection: connector '%s' not found on '%s'" % [source_connector_id, source_module_id])
+        return
+    if target_world_pos == Vector3.ZERO and not _has_connector(target_node, target_connector_id):
+        _add_preview_error("Connection: connector '%s' not found on '%s'" % [target_connector_id, target_module_id])
+        return
+
+    # Draw a green line between the actual connector world positions
     var line_mesh := ImmediateMesh.new()
     var line_instance := MeshInstance3D.new()
     line_instance.mesh = line_mesh
     line_instance.name = "conn_" + source_module_id + "_" + target_module_id
 
-    # Draw a green line from source to target
     line_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
     line_mesh.surface_set_color(Color(0.3, 0.9, 0.3))
-    line_mesh.surface_add_vertex(source_node.position)
-    line_mesh.surface_add_vertex(target_node.position)
+    line_mesh.surface_add_vertex(source_world_pos)
+    line_mesh.surface_add_vertex(target_world_pos)
     line_mesh.surface_end()
 
     _preview_scene.add_child(line_instance)
     _preview_connectors.append(line_instance)
 
-    # Add small spheres at connection points
-    _add_connection_marker(source_node.position, Color(0.3, 0.9, 0.3))
-    _add_connection_marker(target_node.position, Color(0.3, 0.9, 0.3))
+    # Add small spheres at actual connector positions
+    _add_connection_marker(source_world_pos, Color(0.3, 0.9, 0.3))
+    _add_connection_marker(target_world_pos, Color(0.3, 0.9, 0.3))
+
+func _get_connector_world_position(model_node: Node3D, connector_id: String) -> Vector3:
+    var asset_id: String = model_node.get_meta("asset_id", "")
+    if asset_id.is_empty():
+        return Vector3.ZERO
+
+    var manifest: Dictionary = _get_manifest(asset_id)
+    if manifest.is_empty():
+        return Vector3.ZERO
+
+    var connectors: Array = manifest.get("connectors", [])
+    for c in connectors:
+        if c.get("connector_id", "") == connector_id:
+            var local_pos: Array = c.get("local_position", [0.0, 0.0, 0.0])
+            var local_vec := Vector3(local_pos[0], local_pos[1], local_pos[2])
+            # Transform from asset-local to world using the model's global transform
+            return model_node.global_transform * local_vec
+
+    return Vector3.ZERO
+
+func _has_connector(model_node: Node3D, connector_id: String) -> bool:
+    var asset_id: String = model_node.get_meta("asset_id", "")
+    if asset_id.is_empty():
+        return false
+
+    var manifest: Dictionary = _get_manifest(asset_id)
+    if manifest.is_empty():
+        return false
+
+    var connectors: Array = manifest.get("connectors", [])
+    for c in connectors:
+        if c.get("connector_id", "") == connector_id:
+            return true
+
+    return false
 
 func _add_connection_marker(pos: Vector3, color: Color) -> void:
     var sphere := SphereMesh.new()
@@ -598,30 +677,35 @@ func _update_camera_transform() -> void:
     _preview_camera.position = target_pos + offset
     _preview_camera.look_at(target_pos)
 
+# ============================================================================
+# 3D Preview — Recursive AABB Calculation (Task 2)
+# ============================================================================
+
 func _auto_adjust_camera() -> void:
     if _preview_models.is_empty():
         return
 
-    # Calculate combined bounds of all models
+    # Calculate combined world bounds of all models by recursively traversing
+    # all VisualInstance3D children and transforming their local AABB
     var bounds_min := Vector3(INF, INF, INF)
     var bounds_max := Vector3(-INF, -INF, -INF)
+    var found_any := false
 
     for model in _preview_models:
-        var aabb: AABB = model.get_aabb()
-        if aabb.size == Vector3.ZERO:
+        if not is_instance_valid(model):
             continue
-        var world_aabb: AABB = AABB(
-            model.position + aabb.position,
-            aabb.size
-        )
-        bounds_min.x = min(bounds_min.x, world_aabb.position.x)
-        bounds_min.y = min(bounds_min.y, world_aabb.position.y)
-        bounds_min.z = min(bounds_min.z, world_aabb.position.z)
-        bounds_max.x = max(bounds_max.x, world_aabb.position.x + world_aabb.size.x)
-        bounds_max.y = max(bounds_max.y, world_aabb.position.y + world_aabb.size.y)
-        bounds_max.z = max(bounds_max.z, world_aabb.position.z + world_aabb.size.z)
+        var model_aabb: AABB = _recursive_world_aabb(model)
+        if model_aabb.size == Vector3.ZERO:
+            continue
+        found_any = true
+        bounds_min.x = min(bounds_min.x, model_aabb.position.x)
+        bounds_min.y = min(bounds_min.y, model_aabb.position.y)
+        bounds_min.z = min(bounds_min.z, model_aabb.position.z)
+        bounds_max.x = max(bounds_max.x, model_aabb.position.x + model_aabb.size.x)
+        bounds_max.y = max(bounds_max.y, model_aabb.position.y + model_aabb.size.y)
+        bounds_max.z = max(bounds_max.z, model_aabb.position.z + model_aabb.size.z)
 
-    if bounds_min.x == INF:
+    if not found_any:
         # No valid bounds found, use default
         _camera_target = Vector3.ZERO
         _camera_distance = 10.0
@@ -632,6 +716,56 @@ func _auto_adjust_camera() -> void:
         _camera_distance = max_dim * 1.5 + 2.0
 
     _update_camera_transform()
+
+func _recursive_world_aabb(node: Node3D) -> AABB:
+    var result: AABB = AABB()
+    var has_bounds: bool = false
+
+    # Check if this node itself is a VisualInstance3D with geometry
+    if node is VisualInstance3D:
+        var vi := node as VisualInstance3D
+        var local_aabb: AABB = vi.get_aabb()
+        if local_aabb.size != Vector3.ZERO:
+            var world_aabb: AABB = _transform_aabb(local_aabb, vi.global_transform)
+            result = world_aabb
+            has_bounds = true
+
+    # Recursively check all children
+    for child in node.get_children():
+        if child is Node3D:
+            var child_aabb: AABB = _recursive_world_aabb(child)
+            if child_aabb.size != Vector3.ZERO:
+                if has_bounds:
+                    result = result.merge(child_aabb)
+                else:
+                    result = child_aabb
+                    has_bounds = true
+
+    return result
+
+func _transform_aabb(aabb: AABB, transform: Transform3D) -> AABB:
+    # Transform all 8 corners of the AABB and compute the new min/max
+    var corners: Array[Vector3] = [
+        aabb.position,
+        aabb.position + Vector3(aabb.size.x, 0, 0),
+        aabb.position + Vector3(0, aabb.size.y, 0),
+        aabb.position + Vector3(aabb.size.x, aabb.size.y, 0),
+        aabb.position + Vector3(0, 0, aabb.size.z),
+        aabb.position + Vector3(aabb.size.x, 0, aabb.size.z),
+        aabb.position + Vector3(0, aabb.size.y, aabb.size.z),
+        aabb.position + aabb.size
+    ]
+    var min_v := Vector3(INF, INF, INF)
+    var max_v := Vector3(-INF, -INF, -INF)
+    for corner in corners:
+        var transformed: Vector3 = transform * corner
+        min_v.x = min(min_v.x, transformed.x)
+        min_v.y = min(min_v.y, transformed.y)
+        min_v.z = min(min_v.z, transformed.z)
+        max_v.x = max(max_v.x, transformed.x)
+        max_v.y = max(max_v.y, transformed.y)
+        max_v.z = max(max_v.z, transformed.z)
+    return AABB(min_v, max_v - min_v)
 
 # ============================================================================
 # 3D Preview — Mouse Interaction
