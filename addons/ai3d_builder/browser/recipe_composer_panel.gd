@@ -17,7 +17,6 @@ const ASSET_LIBRARY_ROOT := "res://data/source/"
 
 var _bridge: RecipeComposerBridge
 var _hsplit: HSplitContainer
-var _inner_hsplit: HSplitContainer
 
 # 左侧面板
 var _left_panel: PanelContainer
@@ -64,26 +63,35 @@ func _ready() -> void:
     _bridge = RecipeComposerBridge.new()
     _build_ui()
     _refresh_recipe_list()
+    # 延迟同步 viewport size，确保布局完成
+    call_deferred("_sync_viewport_size")
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_RESIZED:
+        call_deferred("_sync_viewport_size")
+    elif what == NOTIFICATION_VISIBILITY_CHANGED:
+        call_deferred("_sync_viewport_size")
+
+func _sync_viewport_size() -> void:
+    if _preview_container == null or _preview_viewport == null:
+        return
+    if not is_instance_valid(_preview_container) or not is_instance_valid(_preview_viewport):
+        return
+    var container_size: Vector2 = _preview_container.size
+    if container_size.x > 1 and container_size.y > 1:
+        _preview_viewport.size = Vector2i(int(container_size.x), int(container_size.y))
 
 func _build_ui() -> void:
-    # Outer HSplitContainer: Left Panel | Inner HSplitContainer
     _hsplit = HSplitContainer.new()
     _hsplit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
     add_child(_hsplit)
 
-    # Inner HSplitContainer: Center Panel | Right Panel
-    _inner_hsplit = HSplitContainer.new()
-    _inner_hsplit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _inner_hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
     _build_left_panel()
-    _hsplit.add_child(_inner_hsplit)
     _build_center_panel()
     _build_right_panel()
 
     _hsplit.split_offset = 280
-    _inner_hsplit.split_offset = 400
 
 # ============================================================================
 # Left Panel — Recipe List
@@ -91,7 +99,7 @@ func _build_ui() -> void:
 
 func _build_left_panel() -> void:
     _left_panel = PanelContainer.new()
-    _left_panel.custom_minimum_size = Vector2(250, 0)
+    _left_panel.custom_minimum_size = Vector2(200, 0)
     _hsplit.add_child(_left_panel)
 
     var vbox := VBoxContainer.new()
@@ -128,7 +136,7 @@ func _build_left_panel() -> void:
 func _build_center_panel() -> void:
     _center_panel = PanelContainer.new()
     _center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _inner_hsplit.add_child(_center_panel)
+    _hsplit.add_child(_center_panel)
 
     var vbox := VBoxContainer.new()
     _center_panel.add_child(vbox)
@@ -188,8 +196,8 @@ func _build_center_panel() -> void:
 
 func _build_right_panel() -> void:
     _right_panel = PanelContainer.new()
-    _right_panel.custom_minimum_size = Vector2(300, 0)
-    _inner_hsplit.add_child(_right_panel)
+    _right_panel.custom_minimum_size = Vector2(280, 0)
+    _hsplit.add_child(_right_panel)
 
     _right_vsplit = VSplitContainer.new()
     _right_vsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -235,7 +243,8 @@ func _build_right_panel() -> void:
 
     _preview_viewport = SubViewport.new()
     _preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-    _preview_viewport.size = Vector2i(300, 300)
+    _preview_viewport.size = Vector2i(400, 400)
+    _preview_viewport.own_world_3d = true
     _preview_container.add_child(_preview_viewport)
 
     # 3D Scene
@@ -416,6 +425,9 @@ func _display_composition_result(data: Dictionary) -> void:
 func _load_3d_preview(data: Dictionary) -> void:
     _clear_preview()
     _preview_error_label.visible = false
+
+    # 同步 viewport size，确保渲染区域正确
+    _sync_viewport_size()
 
     var placements: Array = data.get("placements", [])
     if placements.is_empty():
